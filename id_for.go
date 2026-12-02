@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
+	"unicode"
 )
 
 // ID generates a raw HTML ID for a component method (without "#" prefix).
@@ -460,32 +460,30 @@ func defaultID(path []string) string {
 	return page[len(page)-1] + "-" + pathHash(page) + "-" + method
 }
 
-// validID reports why id can't be an element id structpages generates, or
-// "" when it can: it must start with a letter, so "#"+id is a CSS
-// selector, be of letters, digits, '-' and '_', and neither end with '-'
-// nor hold "--", which Key uses as its separator. Default ids always
-// pass; a WithIDFunc function's may not.
+// validID reports why id can't be an element id WithIDFunc's function
+// returns, or "" when it can: it must start with a letter, so "#"+id is a
+// CSS selector, be of letters, digits, '-' and '_', and neither end with
+// '-' nor hold "--", which Key uses as its separator. Letters and digits
+// of any script count, as in CSS identifiers.
 func validID(id string) string {
 	switch {
 	case id == "":
 		return "is empty"
-	case !isASCIILetter(id[0]):
-		return "doesn't start with a letter, so \"#\"+id isn't a CSS selector"
 	case strings.HasSuffix(id, "-"):
 		return "ends with '-'"
 	case strings.Contains(id, keySep):
 		return "contains " + strconv.Quote(keySep) + ", Key's separator"
 	}
-	for i := 0; i < len(id); i++ {
-		if c := id[i]; !keyByte(c) && c != '_' {
-			r, _ := utf8.DecodeRuneInString(id[i:])
+	for i, r := range id {
+		if i == 0 && !unicode.IsLetter(r) {
+			return "doesn't start with a letter, so \"#\"+id isn't a CSS selector"
+		}
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '_' {
 			return "contains " + strconv.QuoteRune(r) + "; use letters, digits, '-' and '_'"
 		}
 	}
 	return ""
 }
-
-func isASCIILetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 
 // pathHash returns the first 6 hex characters (24 bits) of the SHA-256
 // of a node's id path: what tells apart two default ids with the same
@@ -496,30 +494,44 @@ func pathHash(path []string) string {
 	return hex.EncodeToString(sum[:])[:6]
 }
 
-// checkIDUniqueness verifies that every component's element id is valid
-// (validID) and that no two distinct (node, component method) pairs
-// resolve to the same one. Default ids collide only on a hash collision
-// between two pages sharing a field name; full-path ids only when two
-// field names kebab-case alike (UserList, User_List). Either is surfaced
-// here rather than shipped.
-func (p *parseContext) checkIDUniqueness() error {
-	type owner struct{ route, method string }
-	seen := make(map[string]owner)
-	for node := range p.root.All() {
-		for method := range node.Components {
-			id := p.buildComponentID(node, method, true)
-			if why := validID(id); why != "" {
+// indexComponents builds the component id index (buildComponentIndex)
+// and reports what makes it unusable: an id WithIDFunc's function returns
+// that validID rejects, or two distinct (node, component method) pairs
+// with the same id. Each component's id is computed once, so what is
+// checked is what is served. Default ids collide only on a hash collision
+// between two pages sharing a field name and method; they aren't run
+// through validID, so field names of any form keep mounting as before.
+func (p *parseContext) indexComponents() error {
+	var err error
+	p.componentIndexOnce.Do(func() { err = p.fillComponentIndex() })
+	return err
+}
+
+func (p *parseContext) fillComponentIndex() error {
+	p.componentIndex = make(map[string]componentRef)
+	p.componentIDs = make(map[componentRef]componentIDs)
+	if p.root == nil {
+		return nil
+	}
+	custom := p.ids != nil
+	for pn := range p.root.All() {
+		for name := range pn.Components {
+			ref := componentRef{page: pn, method: name}
+			raw := p.buildComponentID(pn, name, true)
+			if why := validID(raw); custom && why != "" {
 				return fmt.Errorf("element id %q of %s.%s %s; check WithIDFunc's function",
-					id, node.FullRoute(), method, why)
+					raw, pn.FullRoute(), name, why)
 			}
-			cur := owner{route: node.FullRoute(), method: method}
-			if prev, ok := seen[id]; ok && prev != cur {
-				return fmt.Errorf(
-					"element id %q is produced by both %s.%s and %s.%s; "+
-						"rename a mount field to disambiguate",
-					id, prev.route, prev.method, cur.route, cur.method)
+			if prev, ok := p.componentIndex[raw]; ok && prev != ref {
+				hint := "rename a mount field or method to disambiguate"
+				if custom {
+					hint = "make WithIDFunc's function tell them apart, or rename a mount field or method"
+				}
+				return fmt.Errorf("element id %q is produced by both %s.%s and %s.%s; %s",
+					raw, prev.page.FullRoute(), prev.method, pn.FullRoute(), name, hint)
 			}
-			seen[id] = cur
+			p.componentIndex[raw] = ref
+			p.componentIDs[ref] = componentIDs{raw: raw, target: "#" + raw}
 		}
 	}
 	return nil

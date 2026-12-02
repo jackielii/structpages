@@ -115,7 +115,7 @@ type adminPages struct {
 ```
 
 - **Name path params specifically** (`{itemId}`, not `{id}`): nested routes compose into one pattern and
-  ServeMux rejects a repeated wildcard name.
+  ServeMux panics at `Mount` on a repeated wildcard name.
 - **Prefix subtrees use `{path...}`, not a trailing slash.** Routes are joined with `path.Join`, which
   drops the trailing slash, so `route:"/static/"` registers an exact match. See examples.md §12.
 - Children register before parents; promoted (embedded) methods are ignored; only the `route:` tag is read.
@@ -142,7 +142,7 @@ code: in an existing app, follow its layout and don't regroup routes unasked.
   (`POST /cancel`, `/log`). Keep the group free of handlers; put what applies to the whole record in its
   `Middlewares`, which covers the index and every sibling.
 - **Name params after their record** (`{jobID}`, not `{id}`): a name may appear only once along a path,
-  and ServeMux rejects the pattern at `Mount` if two levels repeat one.
+  and ServeMux panics at `Mount` if two levels repeat one.
 - Ids name the page by its field name and a hash of its path (`detail-6de969-summary`), so nesting doesn't
   lengthen them; `WithIDFunc` can join the path instead (`jobs-job-detail-summary`).
 - Type lookups in `URLFor` ignore depth; a `Ref` may start at any uniquely named level (`Job.Cancel`).

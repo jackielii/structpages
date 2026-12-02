@@ -141,23 +141,10 @@ func (p *parseContext) componentOwner(id string) (componentRef, bool) {
 }
 
 // buildComponentIndex maps every component's generated id to its page
-// and method and back, once; the id options must be set by then.
+// and method and back, once; the id options must be set by then. Mount
+// and Parse build it through indexComponents, which reports errors.
 func (p *parseContext) buildComponentIndex() {
-	p.componentIndexOnce.Do(func() {
-		p.componentIndex = make(map[string]componentRef)
-		p.componentIDs = make(map[componentRef]componentIDs)
-		if p.root == nil {
-			return
-		}
-		for pn := range p.root.All() {
-			for name := range pn.Components {
-				ref := componentRef{page: pn, method: name}
-				raw := p.buildComponentID(pn, name, true)
-				p.componentIndex[raw] = ref
-				p.componentIDs[ref] = componentIDs{raw: raw, target: "#" + raw}
-			}
-		}
-	})
+	_ = p.indexComponents()
 }
 
 // buildIndexes builds the lookup indexes up front, so no request pays for
@@ -190,7 +177,7 @@ func parsePageTreeWith(ids idFunc, route string, page any, args ...any) (*parseC
 	}
 	pc.root = topNode
 	pc.assignIDPaths()
-	if err := pc.checkIDUniqueness(); err != nil {
+	if err := pc.indexComponents(); err != nil {
 		return nil, err
 	}
 	return pc, nil

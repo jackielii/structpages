@@ -234,3 +234,74 @@ func parsePageTreeFullPath(route string, page any, args ...any) (*parseContext, 
 func mountFullPath(mux Mux, page any, route, title string, options ...Option) (*StructPages, error) {
 	return Mount(mux, page, route, title, append(options, WithIDFunc(fullPathID))...)
 }
+
+type idUniLeaf struct{}
+
+func (idUniLeaf) Page() component { return testComponent{} }
+
+type idUniRoot struct {
+	Übersicht idUniLeaf `route:"/u U"`
+}
+
+// TestID_defaultAcceptsAnyFieldName pins that default ids aren't run
+// through WithIDFunc's rules: a tree that mounted before keeps mounting.
+// A custom function may use letters of any script too.
+func TestID_defaultAcceptsAnyFieldName(t *testing.T) {
+	sp, err := Mount(http.NewServeMux(), idUniRoot{}, "/", "App")
+	if err != nil {
+		t.Fatalf("default ids: %v", err)
+	}
+	if got, idErr := sp.ID([]any{idUniLeaf.Page}); idErr != nil || !strings.HasPrefix(got, "übersicht-") {
+		t.Errorf("ID = %q, %v; want übersicht-<hash>-page", got, idErr)
+	}
+	if _, err := Mount(http.NewServeMux(), idUniRoot{}, "/", "App", WithIDFunc(fullPathID)); err != nil {
+		t.Errorf("full path with a non-ASCII letter first: %v", err)
+	}
+}
+
+type idCollList struct{}
+
+func (idCollList) Page() component { return testComponent{} }
+func (idCollList) Row() component  { return testComponent{} }
+
+type idCollUsers struct {
+	List idCollList `route:"/list List"`
+}
+
+func (idCollUsers) Page() component    { return testComponent{} }
+func (idCollUsers) ListRow() component { return testComponent{} }
+
+type idCollRoot struct {
+	Users idCollUsers `route:"/users Users"`
+}
+
+// TestWithIDFunc_collisionAndOneCall pins that joined paths can collide
+// where the default doesn't, that Mount names the function in the error,
+// and that Mount calls the function once per component, so what it
+// checks is what it serves.
+func TestWithIDFunc_collisionAndOneCall(t *testing.T) {
+	if _, err := Mount(http.NewServeMux(), idCollRoot{}, "/", "App"); err != nil {
+		t.Fatalf("default ids: %v", err)
+	}
+	_, err := Mount(http.NewServeMux(), idCollRoot{}, "/", "App", WithIDFunc(fullPathID))
+	if err == nil || !strings.Contains(err.Error(), `"users-list-row"`) || !strings.Contains(err.Error(), "WithIDFunc") {
+		t.Errorf("full path: Mount error %v, want the users-list-row collision naming WithIDFunc", err)
+	}
+
+	calls := 0
+	counting := func(path []string) string { calls++; return fullPathID(path) }
+	if _, mountErr := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithIDFunc(counting)); mountErr != nil {
+		t.Fatal(mountErr)
+	}
+	components := 0
+	pc, err := parsePageTree("/", &degRoot{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for pn := range pc.root.All() {
+		components += len(pn.Components)
+	}
+	if calls != components {
+		t.Errorf("WithIDFunc's function called %d times at Mount, want once per component (%d)", calls, components)
+	}
+}

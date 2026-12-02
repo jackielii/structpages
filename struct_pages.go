@@ -289,9 +289,16 @@ func WithURLPrefix(prefix string) func(*StructPages) {
 //	})
 //
 // Every form is stable as long as f depends on the path alone: an id
-// changes only when its own page is renamed or moved. f applies to page
-// components only; standalone function components keep their
-// package-prefixed ids. Ids only name elements, never routes.
+// changes only when its own page is renamed or moved. Uniqueness is up to
+// f: joined paths can collide where the default doesn't (page Users'
+// ListRow and its child List's Row both give "users-list-row"), and
+// Mount reports it.
+//
+// Mount calls f once per page component and checks and caches the
+// result. ID on a page method that isn't a component calls f when it is
+// asked, possibly from concurrent requests, and that id isn't checked.
+// f applies to page methods only; standalone function components keep
+// their package-prefixed ids. Ids only name elements, never routes.
 //
 // f must return the same id for the same path, starting with a letter
 // (so "#"+id is a CSS selector), made of letters, digits, '-' and '_',

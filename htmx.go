@@ -118,7 +118,7 @@ func htmxTarget(id string, pn *PageNode, pc *parseContext) RenderTarget {
 
 // componentByID returns the name of pn's component whose generated id is
 // id, or "" when none is (or pc is nil). Ids are unique per (node,
-// method) (checkIDUniqueness), so the first equal id is the only match
+// method) (indexComponents), so the first equal id is the only match
 // and iteration order is irrelevant.
 func componentByID(id string, pn *PageNode, pc *parseContext) string {
 	if pc == nil {
