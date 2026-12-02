@@ -39,8 +39,7 @@ type StructPages struct {
 	args           []any
 	requestArgs    []any
 	urlPrefix      string
-	fullPathIDs    bool
-	idHashes       []func(path []string) string
+	pageID         pageIDFunc
 }
 
 // ID generates a raw HTML ID for a component method (without "#" prefix).
@@ -200,18 +199,7 @@ func Mount(mux Mux, page any, route, title string, options ...Option) (*StructPa
 // to sp. Mount and Parse share it, so the tree and its ids are the same
 // whether or not routes are registered.
 func (sp *StructPages) parse(page any, route, title string) error {
-	var ids idFunc
-	switch {
-	case len(sp.idHashes) > 1:
-		return fmt.Errorf("WithIDHash given %d times, want once", len(sp.idHashes))
-	case len(sp.idHashes) == 1 && sp.fullPathIDs:
-		return errors.New("WithIDHash has no effect with WithFullPathIDs: full-path ids carry no hash")
-	case len(sp.idHashes) == 1:
-		ids = hashedIDs(sp.idHashes[0])
-	case sp.fullPathIDs:
-		ids = fullPathIDs
-	}
-	pc, err := parsePageTreeWith(ids, route, page, sp.args...)
+	pc, err := parsePageTreeWith(sp.pageID, route, page, sp.args...)
 	if err != nil {
 		return err
 	}
@@ -277,34 +265,36 @@ func WithURLPrefix(prefix string) func(*StructPages) {
 	}
 }
 
-// WithFullPathIDs makes generated element ids (ID, IDTarget, Key,
-// KeyTarget) the page's full field-name path and the method, kebab-cased:
-// "jobs-job-detail-summary", instead of the default page name, method and
-// hash, "detail-summary-1a2b3c".
+// WithPageIDs sets how pages are named in generated element ids (ID,
+// IDTarget, Key, KeyTarget). A component's id is pageID's result, '-' and
+// the kebab-cased method name. pageID gets the page's kebab-cased
+// field-name path ("jobs", "job", "detail").
 //
-// Both forms are unique and stable: an id changes only when its own page
-// is renamed or moved, never because of other pages. Full-path ids say
-// where a component lives, and grow with the tree's depth. Ids only name
-// elements, never routes.
-func WithFullPathIDs() func(*StructPages) {
+// The default page id is the page's field name and the first 6 hex digits
+// of the SHA-256 of the path joined with "/": "detail-1a2b3c", giving
+// "detail-1a2b3c-summary". WithFullPathIDs joins the path instead.
+//
+// pageID must return the same id for the same path, made of letters,
+// digits, '-' and '_', neither starting nor ending with '-' and without
+// "--" (Key's separator). Mount reports an id that isn't, and ids that
+// collide. If given more than once, the last one wins.
+func WithPageIDs(pageID func(path []string) string) func(*StructPages) {
 	return func(r *StructPages) {
-		r.fullPathIDs = true
+		r.pageID = pageID
 	}
 }
 
-// WithIDHash sets how the hash that ends a generated element id is
-// computed. The default is the first 6 hex digits of the SHA-256 of the
-// page's kebab-cased field-name path, joined with "/". hash gets those
-// path segments ("jobs", "job", "detail") and returns the suffix; it must
-// return the same suffix for the same path, made of letters, digits, '-'
-// and '_', neither starting nor ending with '-' and without "--" (Key's
-// separator). Mount reports a suffix that isn't, and ids that collide.
+// WithFullPathIDs names pages in element ids by their full field-name
+// path: WithPageIDs with the path joined by '-', so a component's id is
+// "jobs-job-detail-summary" instead of the default
+// "detail-1a2b3c-summary".
 //
-// It can't be combined with WithFullPathIDs, whose ids carry no hash.
-func WithIDHash(hash func(path []string) string) func(*StructPages) {
-	return func(r *StructPages) {
-		r.idHashes = append(r.idHashes, hash)
-	}
+// Both forms are unique and stable: an id changes only when its own page
+// is renamed or moved, never because of other pages. Full-path ids say
+// where a component lives and grow with the tree's depth. Ids only name
+// elements, never routes.
+func WithFullPathIDs() func(*StructPages) {
+	return WithPageIDs(fullPathPageID)
 }
 
 // WithTargetSelector sets the TargetSelector that reads what each request

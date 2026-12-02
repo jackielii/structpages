@@ -74,11 +74,11 @@ func TestWithFullPathIDs(t *testing.T) {
 	}
 }
 
-// TestID_hashedByDefault pins the default form: leaf, method and a 6-hex
-// hash of the path. Two pages sharing a leaf name get distinct hashes,
+// TestID_hashedByDefault pins the default form: leaf, a 6-hex hash of the
+// path and the method. Two pages sharing a leaf name get distinct hashes,
 // each id depends on its own path alone, and Parse agrees with Mount.
 func TestID_hashedByDefault(t *testing.T) {
-	hashed := regexp.MustCompile(`^item-box-[0-9a-f]{6}$`)
+	hashed := regexp.MustCompile(`^item-[0-9a-f]{6}-box$`)
 	sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App")
 	if err != nil {
 		t.Fatal(err)
@@ -93,13 +93,13 @@ func TestID_hashedByDefault(t *testing.T) {
 	}
 	for _, id := range []string{alpha, beta} {
 		if !hashed.MatchString(id) {
-			t.Errorf("hashed id %q is not item-box-<6 hex>", id)
+			t.Errorf("hashed id %q is not item-<6 hex>-box", id)
 		}
 	}
 	if alpha == beta {
 		t.Fatalf("hashed ids collide despite distinct paths: %q", alpha)
 	}
-	if want := "item-box-" + pathHash([]string{"alpha", "item"}); alpha != want {
+	if want := "item-" + pathHash([]string{"alpha", "item"}) + "-box"; alpha != want {
 		t.Errorf("hashed id = %q, want %q (hash of the page's own path)", alpha, want)
 	}
 
@@ -131,15 +131,15 @@ func TestID_hashedByDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := []string{"organisations", "organisation", "engineering", "report-templates", "item"}
-	if want := "item-box-" + pathHash(path); got != want || strings.Contains(got, "organisations") {
+	if want := "item-" + pathHash(path) + "-box"; got != want || strings.Contains(got, "organisations") {
 		t.Errorf("deep hashed id = %q, want %q", got, want)
 	}
 }
 
-// TestWithIDHash pins a caller's hash function: it gets the page's id
-// path, its result ends the id, and Mount rejects a suffix that can't,
-// ids that collide, the option twice, and the option with full paths.
-func TestWithIDHash(t *testing.T) {
+// TestWithPageIDs pins a caller's page id function: it gets the page's id
+// path, its result and the method make the id, the last option wins, and
+// Mount rejects a page id that can't start an id and ids that collide.
+func TestWithPageIDs(t *testing.T) {
 	var seen [][]string
 	initials := func(path []string) string {
 		seen = append(seen, path)
@@ -149,7 +149,7 @@ func TestWithIDHash(t *testing.T) {
 		}
 		return b.String()
 	}
-	sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithIDHash(initials))
+	sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithPageIDs(initials))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,15 +157,15 @@ func TestWithIDHash(t *testing.T) {
 		expr any
 		want string
 	}{
-		{[]any{degAlpha{}, degComp.Box}, "item-box-ai"},
-		{[]any{degBeta{}, degComp.Box}, "item-box-bi"},
+		{[]any{degAlpha{}, degComp.Box}, "ai-box"},
+		{[]any{degBeta{}, degComp.Box}, "bi-box"},
 	} {
 		if got, idErr := sp.ID(tc.expr); idErr != nil || got != tc.want {
 			t.Errorf("ID = %q, %v; want %q", got, idErr, tc.want)
 		}
 	}
 	if !containsPath(seen, "alpha", "item") {
-		t.Errorf("hash function got paths %q, want one of them [alpha item]", seen)
+		t.Errorf("page id function got paths %q, want one of them [alpha item]", seen)
 	}
 
 	for _, tc := range []struct {
@@ -173,18 +173,26 @@ func TestWithIDHash(t *testing.T) {
 		opts []Option
 		want string
 	}{
-		{"empty", []Option{WithIDHash(func([]string) string { return "" })}, "starts or ends with '-'"},
-		{"key separator", []Option{WithIDHash(func([]string) string { return "a--b" })}, "Key's separator"},
-		{"edge hyphen", []Option{WithIDHash(func([]string) string { return "ab-" })}, "starts or ends with '-'"},
-		{"space", []Option{WithIDHash(func([]string) string { return "a b" })}, "contains ' '"},
-		{"collision", []Option{WithIDHash(func([]string) string { return "same" })}, "is produced by both"},
-		{"twice", []Option{WithIDHash(initials), WithIDHash(initials)}, "given 2 times"},
-		{"with full paths", []Option{WithIDHash(initials), WithFullPathIDs()}, "no effect with WithFullPathIDs"},
+		{"empty", []Option{WithPageIDs(func([]string) string { return "" })}, "starts or ends with '-'"},
+		{"key separator", []Option{WithPageIDs(func([]string) string { return "a--b" })}, "Key's separator"},
+		{"edge hyphen", []Option{WithPageIDs(func([]string) string { return "-ab" })}, "starts or ends with '-'"},
+		{"space", []Option{WithPageIDs(func([]string) string { return "a b" })}, "contains ' '"},
+		{"collision", []Option{WithPageIDs(func([]string) string { return "same" })}, "is produced by both"},
 	} {
 		_, mountErr := Mount(http.NewServeMux(), &degRoot{}, "/", "App", tc.opts...)
 		if mountErr == nil || !strings.Contains(mountErr.Error(), tc.want) {
 			t.Errorf("%s: Mount error %v, want one containing %q", tc.name, mountErr, tc.want)
 		}
+	}
+
+	// The last option wins: WithFullPathIDs is WithPageIDs with the path
+	// joined.
+	last, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithPageIDs(initials), WithFullPathIDs())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, idErr := last.ID([]any{degAlpha{}, degComp.Box}); idErr != nil || got != "alpha-item-box" {
+		t.Errorf("last option: ID = %q, %v; want %q", got, idErr, "alpha-item-box")
 	}
 }
 
@@ -202,7 +210,7 @@ func containsPath(paths [][]string, want ...string) bool {
 // for tests about which page and method an id resolves to: the path in
 // the expected id says it.
 func parsePageTreeFullPath(route string, page any, args ...any) (*parseContext, error) {
-	return parsePageTreeWith(fullPathIDs, route, page, args...)
+	return parsePageTreeWith(fullPathPageID, route, page, args...)
 }
 
 func mountFullPath(mux Mux, page any, route, title string, options ...Option) (*StructPages, error) {

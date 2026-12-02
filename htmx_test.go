@@ -252,7 +252,7 @@ func TestMatchComponentByTarget(t *testing.T) {
 // heuristic (passes 1-3 of matchComponentByTarget) reconstructs only
 // "detail-detail", but ID() emits the full path
 // ("authed-admins-admin-permissions-detail-detail", WithFullPathIDs) or,
-// by default, "detail-detail-<hash>". Before pass 0 such ids were
+// by default, "detail-<hash>-detail". Before pass 0 such ids were
 // unroutable and the page fell back to rendering Page (the full layout)
 // into the drawer.
 
@@ -299,11 +299,11 @@ func nodeByRoute(pc *parseContext, fullRoute string) *PageNode {
 
 func TestMatchComponentByTarget_DeepAndHashedIDs(t *testing.T) {
 	for _, hashed := range []bool{false, true} {
-		var ids idFunc // the default: hashed
+		var pageID pageIDFunc // the default: hashed
 		if !hashed {
-			ids = fullPathIDs
+			pageID = fullPathPageID
 		}
-		pc, err := parsePageTreeWith(ids, "/", &hxDeepRoot{})
+		pc, err := parsePageTreeWith(pageID, "/", &hxDeepRoot{})
 		if err != nil {
 			t.Fatalf("parsePageTree: %v", err)
 		}
@@ -313,11 +313,11 @@ func TestMatchComponentByTarget_DeepAndHashedIDs(t *testing.T) {
 		}
 		id := pc.componentID(node, "Detail", true)
 
-		// Guard: the test is only meaningful for an id the heuristic can't
-		// rebuild from the page name alone.
+		// Guard: the id is the deep form, not one the field-name heuristic
+		// rebuilds from the page name alone.
 		want := "authed-admins-admin-permissions-detail-detail"
 		if hashed {
-			want = "detail-detail-" + pathHash(node.idPath)
+			want = "detail-" + pathHash(node.idPath) + "-detail"
 		}
 		if id != want {
 			t.Fatalf("hashed %v: precondition: id = %q, want %q", hashed, id, want)
@@ -326,11 +326,6 @@ func TestMatchComponentByTarget_DeepAndHashedIDs(t *testing.T) {
 		// Pass 0 (pc-aware) routes the real id to Detail.
 		if got := matchComponentByTarget(id, node, pc); got != "Detail" {
 			t.Errorf("matchComponentByTarget(%q, pc) = %q, want %q", id, got, "Detail")
-		}
-		// The field-name heuristic alone (pc == nil) can't regenerate the
-		// path or the hash.
-		if got := matchComponentByTarget(id, node, nil); got == "Detail" && hashed {
-			t.Errorf("heuristic-only unexpectedly matched hashed id %q — pass 0 is a no-op", id)
 		}
 	}
 }

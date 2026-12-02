@@ -21,9 +21,9 @@ type parseContext struct {
 	// does NOT affect route registration — that is controlled by Mount's
 	// route argument.
 	urlPrefix string
-	// ids builds page component ids (WithFullPathIDs, WithIDHash); nil
-	// means defaultIDs. Set before the tree is checked, never after.
-	ids idFunc
+	// pageID names pages in component ids (WithPageIDs); nil means
+	// defaultPageID. Set before the tree is checked, never after.
+	pageID pageIDFunc
 
 	// componentIndex maps every component's generated id to its page and
 	// method. Mount and Parse build it once the id options are set.
@@ -171,13 +171,13 @@ func parsePageTree(route string, page any, args ...any) (*parseContext, error) {
 	return parsePageTreeWith(nil, route, page, args...)
 }
 
-// parsePageTreeWith parses page's tree with the idFunc its element ids
+// parsePageTreeWith parses page's tree with the pageIDFunc its element ids
 // use (nil for the default), which the id uniqueness check needs.
-func parsePageTreeWith(ids idFunc, route string, page any, args ...any) (*parseContext, error) {
+func parsePageTreeWith(pageID pageIDFunc, route string, page any, args ...any) (*parseContext, error) {
 	pc := &parseContext{
 		args:         make(map[reflect.Type]reflect.Value),
 		segmentCache: make(map[string][]segment),
-		ids:          ids,
+		pageID:       pageID,
 	}
 	for _, v := range args {
 		if err := pc.args.addArg(v); err != nil {

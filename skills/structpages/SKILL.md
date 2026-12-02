@@ -135,8 +135,8 @@ The struct tree is the URL tree; use it to keep a feature's routes beside its ha
   (`POST /cancel`, `/log`). Keep the group free of handlers; put what applies to the whole record in its
   `Middlewares`, which covers the index and every sibling.
 - **Name params after their record** (`{jobID}`), so nested levels never repeat a name.
-- Ids end in a hash of the field-name path (`detail-summary-6de969`), so nesting doesn't lengthen them;
-  `WithFullPathIDs` spells the path out (`jobs-job-detail-summary`). Type lookups in `URLFor` ignore depth; a `Ref` may start at any uniquely named level (`Job.Cancel`).
+- Ids name the page by its field name and a hash of its path (`detail-6de969-summary`), so nesting doesn't
+  lengthen them; `WithFullPathIDs` names it by the path (`jobs-job-detail-summary`). Type lookups in `URLFor` ignore depth; a `Ref` may start at any uniquely named level (`Job.Cancel`).
 
 See docs/routing.md "Organising routes".
 
@@ -342,10 +342,10 @@ func (p Index) Props(r *http.Request, s *store.Store, t structpages.RenderTarget
 Renaming the method or moving the mount cannot desynchronise the sites because none holds a string id.
 Never hand-write the id at one site and generate it at another.
 
-**Id format.** A page component's id is the page's field name and the method, kebab cased, then a hash of
-the page's field-name path from the root: `index-user-list-1bc04b`, or `users-user-list-6abed2` for a page
-nested under `admin`. `WithFullPathIDs` spells the path out instead (`admin-users-user-list`);
-`WithIDHash` replaces the hash function.
+**Id format.** A page component's id is the page id and the method, kebab cased. The page id is the page's
+field name and a hash of its field-name path from the root: `index-1bc04b-user-list`, or `users-6abed2-user-list` for a page
+nested under `admin`. `WithFullPathIDs` uses the path as the page id (`admin-users-user-list`);
+`WithPageIDs` takes any function from the path to the page id.
 A standalone component is prefixed by its Go package (`dashboard-stats-widget`), so same-named components
 in different packages never collide. `target` prepends `#`. Plain strings pass through both unchanged:
 `"body" |> target` is `body`.

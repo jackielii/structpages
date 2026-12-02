@@ -447,32 +447,27 @@ func idPathFor(node *PageNode) []string {
 	return segs
 }
 
-// idFunc builds a page component's element id from the page's id path
-// (kebab-cased field names from the root) and the kebab-cased method.
-type idFunc func(path []string, method string) string
+// pageIDFunc names a page in its components' element ids. It gets the
+// page's id path (kebab-cased field names from the root); a component's
+// id is its result, '-' and the kebab-cased method.
+type pageIDFunc func(path []string) string
 
-// hashedIDs returns the idFunc that ends each id in hash(path): the page's
-// field name, the method and the hash, "detail-summary-1a2b3c". It is the
-// default, with pathHash; WithIDHash supplies another hash.
-func hashedIDs(hash func(path []string) string) idFunc {
-	return func(path []string, method string) string {
-		return path[len(path)-1] + "-" + method + "-" + hash(slices.Clone(path))
-	}
+// defaultPageID is the page's field name and a hash of its path,
+// "detail-1a2b3c", giving ids like "detail-1a2b3c-summary".
+func defaultPageID(path []string) string {
+	return path[len(path)-1] + "-" + pathHash(path)
 }
 
-// fullPathIDs is the idFunc for WithFullPathIDs: the whole path and the
-// method, "jobs-job-detail-summary".
-func fullPathIDs(path []string, method string) string {
-	return strings.Join(path, "-") + "-" + method
+// fullPathPageID is the page id WithFullPathIDs uses: the whole path,
+// "jobs-job-detail", giving ids like "jobs-job-detail-summary".
+func fullPathPageID(path []string) string {
+	return strings.Join(path, "-")
 }
-
-// defaultIDs is the default idFunc.
-var defaultIDs = hashedIDs(pathHash)
 
 // validID reports why id can't be an element id structpages generates, or
 // "" when it can: it must be non-empty, of letters, digits, '-' and '_',
 // and neither start nor end with '-' nor hold "--", which Key uses as its
-// separator. Generated ids always pass; a WithIDHash suffix may not.
+// separator. Default ids always pass; a WithPageIDs function's may not.
 func validID(id string) string {
 	switch {
 	case id == "":
@@ -492,8 +487,8 @@ func validID(id string) string {
 }
 
 // pathHash returns the first 6 hex characters (24 bits) of the SHA-256
-// of a node's id path: what tells apart two hashed ids with the same leaf
-// and method. It depends on the node's own path alone,
+// of a node's id path: what tells apart two default page ids with the
+// same field name. It depends on the node's own path alone,
 // so it doesn't change when other pages are added or removed.
 func pathHash(path []string) string {
 	sum := sha256.Sum256([]byte(strings.Join(path, "/")))
@@ -502,10 +497,10 @@ func pathHash(path []string) string {
 
 // checkIDUniqueness verifies that every component's element id is valid
 // (validID) and that no two distinct (node, component method) pairs
-// resolve to the same one. Hashed ids collide only on a hash collision
-// between two pages sharing a field name and method; full-path ids only
-// when two field names kebab-case alike (UserList, User_List). Either is
-// surfaced here rather than shipped.
+// resolve to the same one. Default ids collide only on a hash collision
+// between two pages sharing a field name; full-path ids only when two
+// field names kebab-case alike (UserList, User_List). Either is surfaced
+// here rather than shipped.
 func (p *parseContext) checkIDUniqueness() error {
 	type owner struct{ route, method string }
 	seen := make(map[string]owner)
@@ -513,7 +508,7 @@ func (p *parseContext) checkIDUniqueness() error {
 		for method := range node.Components {
 			id := p.buildComponentID(node, method, true)
 			if why := validID(id); why != "" {
-				return fmt.Errorf("element id %q of %s.%s %s; check WithIDHash's function",
+				return fmt.Errorf("element id %q of %s.%s %s; check WithPageIDs' function",
 					id, node.FullRoute(), method, why)
 			}
 			cur := owner{route: node.FullRoute(), method: method}
@@ -530,9 +525,10 @@ func (p *parseContext) checkIDUniqueness() error {
 }
 
 // componentID constructs the HTML id string for a method on node: the
-// node's field name, the method and a hash of its field-name path
-// ("detail-summary-1a2b3c"), or with WithFullPathIDs the path and the
-// method, kebab-cased and joined with hyphens ("jobs-job-detail-summary").
+// node's page id and the kebab-cased method. The default page id is the
+// node's field name and a hash of its field-name path
+// ("detail-1a2b3c-summary"); WithPageIDs sets another, such as the
+// WithFullPathIDs path ("jobs-job-detail-summary").
 // A nil node yields the bare method name.
 func (p *parseContext) componentID(node *PageNode, methodName string, rawID bool) string {
 	p.buildComponentIndex()
@@ -550,11 +546,11 @@ func (p *parseContext) buildComponentID(node *PageNode, methodName string, rawID
 	if node == nil {
 		return p.idFromPrefix(nil, methodName, rawID)
 	}
-	ids := p.ids
-	if ids == nil {
-		ids = defaultIDs
+	pageID := p.pageID
+	if pageID == nil {
+		pageID = defaultPageID
 	}
-	id := ids(node.idPath, camelToKebab(methodName))
+	id := pageID(slices.Clone(node.idPath)) + "-" + camelToKebab(methodName)
 	if !rawID {
 		id = "#" + id
 	}
