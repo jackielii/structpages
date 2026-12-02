@@ -421,29 +421,12 @@ func findPagesWithMethod(pc *parseContext, methodName string) []*PageNode {
 	return pc.pageIndex().byMethod[methodName]
 }
 
-// defaultMaxIDLen is the character budget for a generated element id
-// before it degrades from the readable full-path form to the compact
-// leaf-only form. Overridable via WithMaxIDLength.
-const defaultMaxIDLen = 40
-
-// assignIDPaths populates idPath and idCompactSuffix on every node in
-// the tree. idPath is the kebab-cased field-name path from the root
-// (root excluded) down to the node; for the root itself it is the
-// root's own kebab name. A node whose leaf name is shared by another
-// node gets a stable "-<hash>" compact suffix so the leaf-only id form
-// stays unique.
+// assignIDPaths populates idPath on every node in the tree: the
+// kebab-cased field-name path from the root (root excluded) down to the
+// node; for the root itself it is the root's own kebab name.
 func (p *parseContext) assignIDPaths() {
-	leafCount := make(map[string]int)
 	for node := range p.root.All() {
 		node.idPath = idPathFor(node)
-		leafCount[node.idPath[len(node.idPath)-1]]++
-	}
-	for node := range p.root.All() {
-		if leafCount[node.idPath[len(node.idPath)-1]] > 1 {
-			node.idCompactSuffix = "-" + shortHash(strings.Join(node.idPath, "/"))
-		} else {
-			node.idCompactSuffix = ""
-		}
 	}
 }
 
@@ -462,18 +445,20 @@ func idPathFor(node *PageNode) []string {
 	return segs
 }
 
-// shortHash returns the first 4 hex characters (16 bits) of the SHA-256
-// of s — a stable, deterministic disambiguator for colliding leaf names.
-func shortHash(s string) string {
-	sum := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(sum[:])[:4]
+// pathHash returns the first 6 hex characters (24 bits) of the SHA-256
+// of a node's id path: what tells apart two hashed ids with the same leaf
+// and method (WithHashedIDs). It depends on the node's own path alone,
+// so it doesn't change when other pages are added or removed.
+func pathHash(path []string) string {
+	sum := sha256.Sum256([]byte(strings.Join(path, "/")))
+	return hex.EncodeToString(sum[:])[:6]
 }
 
 // checkIDUniqueness verifies that no two distinct (node, component
-// method) pairs resolve to the same element id under the current
-// maxIDLen. The path-based scheme guarantees this except for an
-// astronomically unlikely hash collision, which we surface here rather
-// than ship silently.
+// method) pairs resolve to the same element id. Full-path ids are unique
+// except when two field names kebab-case alike (UserList, User_List);
+// hashed ids except for a hash collision between two pages sharing a
+// leaf name and method. Either is surfaced here rather than shipped.
 func (p *parseContext) checkIDUniqueness() error {
 	type owner struct{ route, method string }
 	seen := make(map[string]owner)
@@ -493,16 +478,15 @@ func (p *parseContext) checkIDUniqueness() error {
 	return nil
 }
 
-// componentID constructs the HTML id string for a method on node.
-//
-// It prefers the readable full-path form (every ancestor field name
-// joined); if that exceeds maxIDLen it degrades to the compact
-// leaf-only form, with a stable hash suffix appended when the leaf name
-// is not unique in the tree. A nil node yields the bare method name.
+// componentID constructs the HTML id string for a method on node: the
+// node's field-name path and the method, kebab-cased and joined with
+// hyphens ("jobs-job-detail-summary"), or with WithHashedIDs the leaf,
+// the method and a hash of the path ("detail-summary-1a2b3c"). A nil
+// node yields the bare method name.
 func (p *parseContext) componentID(node *PageNode, methodName string, rawID bool) string {
 	p.buildComponentIndex()
 	if ids, ok := p.componentIDs[componentRef{page: node, method: methodName}]; ok &&
-		p.componentIDsLen == p.maxIDLen {
+		p.componentIDsHashed == p.hashIDs {
 		if rawID {
 			return ids.raw
 		}
@@ -514,9 +498,17 @@ func (p *parseContext) componentID(node *PageNode, methodName string, rawID bool
 // buildComponentID computes componentID without the cache.
 func (p *parseContext) buildComponentID(node *PageNode, methodName string, rawID bool) string {
 	if node == nil {
-		return p.idFromPrefix(nil, "", methodName, rawID)
+		return p.idFromPrefix(nil, methodName, rawID)
 	}
-	return p.idFromPrefix(node.idPath, node.idCompactSuffix, methodName, rawID)
+	if p.hashIDs {
+		leaf := node.idPath[len(node.idPath)-1]
+		id := leaf + "-" + camelToKebab(methodName) + "-" + pathHash(node.idPath)
+		if !rawID {
+			id = "#" + id
+		}
+		return id
+	}
+	return p.idFromPrefix(node.idPath, methodName, rawID)
 }
 
 // functionID constructs the HTML id for a standalone function component.
@@ -528,26 +520,15 @@ func (p *parseContext) functionID(info *methodInfo, rawID bool) string {
 	if info.packageName != "" {
 		prefix = []string{camelToKebab(info.packageName)}
 	}
-	return p.idFromPrefix(prefix, "", info.methodName, rawID)
+	return p.idFromPrefix(prefix, info.methodName, rawID)
 }
 
 // idFromPrefix joins a pre-kebabed prefix path with the kebab method
-// name. When the full form exceeds maxIDLen it degrades to the last
-// prefix segment plus the method, appending compactSuffix for
-// disambiguation. An empty prefix yields the bare method name.
-func (p *parseContext) idFromPrefix(prefix []string, compactSuffix, methodName string, rawID bool) string {
-	method := camelToKebab(methodName)
-	var id string
-	switch {
-	case len(prefix) == 0:
-		id = method
-	default:
-		full := strings.Join(prefix, "-") + "-" + method
-		if len(full) <= p.maxIDLen {
-			id = full
-		} else {
-			id = prefix[len(prefix)-1] + "-" + method + compactSuffix
-		}
+// name. An empty prefix yields the bare method name.
+func (p *parseContext) idFromPrefix(prefix []string, methodName string, rawID bool) string {
+	id := camelToKebab(methodName)
+	if len(prefix) > 0 {
+		id = strings.Join(prefix, "-") + "-" + id
 	}
 	if !rawID {
 		id = "#" + id

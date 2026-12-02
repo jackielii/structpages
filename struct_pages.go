@@ -39,7 +39,7 @@ type StructPages struct {
 	args           []any
 	requestArgs    []any
 	urlPrefix      string
-	maxIDLen       int
+	hashIDs        bool
 }
 
 // ID generates a raw HTML ID for a component method (without "#" prefix).
@@ -205,10 +205,9 @@ func (sp *StructPages) parse(page any, route, title string) error {
 	}
 	pc.root.Title = title
 	pc.urlPrefix = sp.urlPrefix
-	if sp.maxIDLen > 0 && sp.maxIDLen != pc.maxIDLen {
-		// Re-resolve ids against the configured budget. idPath/suffix are
-		// length-independent, so only the uniqueness check must re-run.
-		pc.maxIDLen = sp.maxIDLen
+	if sp.hashIDs {
+		// parsePageTree checked the full-path ids; check the hashed ones.
+		pc.hashIDs = true
 		if err := pc.checkIDUniqueness(); err != nil {
 			return err
 		}
@@ -273,18 +272,18 @@ func WithURLPrefix(prefix string) func(*StructPages) {
 	}
 }
 
-// WithMaxIDLength sets the character budget for generated element ids
-// (ID/IDTarget) before they degrade from the readable full-path form
-// (every ancestor field name joined, e.g. "admin-users-user-list") to
-// the compact leaf-only form (e.g. "user-list", plus a short stable hash
-// suffix when the leaf name is not unique in the tree). The default is 40.
+// WithHashedIDs makes generated element ids (ID, IDTarget, Key,
+// KeyTarget) short: the page's field name, the method, and a hash of the
+// page's field-name path, as in "detail-summary-1a2b3c", instead of the
+// default full path, "jobs-job-detail-summary".
 //
-// A larger value keeps deeper ids fully readable at the cost of length;
-// a smaller value favors shorter ids. The value only affects id
-// generation, never routing.
-func WithMaxIDLength(n int) func(*StructPages) {
+// Both forms are unique and stable: an id changes only when its own page
+// is renamed or moved, never because of other pages. Full-path ids are
+// longer but say where a component lives; use hashed ids when a deep
+// tree makes them unwieldy. Ids only name elements, never routes.
+func WithHashedIDs() func(*StructPages) {
 	return func(r *StructPages) {
-		r.maxIDLen = n
+		r.hashIDs = true
 	}
 }
 

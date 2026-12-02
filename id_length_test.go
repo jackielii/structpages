@@ -3,6 +3,7 @@ package structpages
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -20,112 +21,113 @@ type degBeta struct {
 }
 
 // Two mounts of the same component under different parents share the leaf
-// name "Item", so the compact (leaf-only) id form needs a disambiguating
-// hash suffix.
+// name "Item", so hashed ids tell them apart by the hash of their path.
 type degRoot struct {
 	Alpha degAlpha `route:"/alpha Alpha"`
 	Beta  degBeta  `route:"/beta Beta"`
 }
 
-// TestID_LengthDegradation exercises the full-prefix vs compact-fallback
-// switch driven by maxIDLen, including the stable hash suffix applied to a
-// non-unique leaf name in the compact regime.
-func TestID_LengthDegradation(t *testing.T) {
-	pc, err := parsePageTree("/", &degRoot{})
-	if err != nil {
-		t.Fatalf("parsePageTree: %v", err)
-	}
-	ctx := pcCtx.WithValue(context.Background(), pc)
+// deepRoot nests a page well past any length an id used to be cut at.
+type deepRoot struct {
+	Organisations deepOrgs `route:"/orgs Organisations"`
+}
+type deepOrgs struct {
+	Organisation deepOrg `route:"/{orgID} Organisation"`
+}
+type deepOrg struct {
+	Engineering deepEng `route:"/engineering Engineering"`
+}
+type deepEng struct {
+	ReportTemplates deepTemplates `route:"/report-templates Report templates"`
+}
+type deepTemplates struct {
+	Item degComp `route:"/{templateID} Template"`
+}
 
-	// Generous budget → readable full-path form, no hash.
-	pc.maxIDLen = 40
-	alphaFull, err := IDTarget(ctx, []any{degAlpha{}, degComp.Box})
-	if err != nil {
-		t.Fatalf("alpha full: %v", err)
-	}
-	betaFull, err := IDTarget(ctx, []any{degBeta{}, degComp.Box})
-	if err != nil {
-		t.Fatalf("beta full: %v", err)
-	}
-	if alphaFull != "#alpha-item-box" {
-		t.Errorf("alpha full id = %q, want %q", alphaFull, "#alpha-item-box")
-	}
-	if betaFull != "#beta-item-box" {
-		t.Errorf("beta full id = %q, want %q", betaFull, "#beta-item-box")
-	}
-
-	// Tight budget → compact leaf-only form. The leaf "item" is shared, so
-	// each carries a stable 4-hex hash suffix and they stay distinct.
-	pc.maxIDLen = 8
-	alphaC, err := IDTarget(ctx, []any{degAlpha{}, degComp.Box})
-	if err != nil {
-		t.Fatalf("alpha compact: %v", err)
-	}
-	betaC, err := IDTarget(ctx, []any{degBeta{}, degComp.Box})
-	if err != nil {
-		t.Fatalf("beta compact: %v", err)
-	}
-	for _, got := range []string{alphaC, betaC} {
-		base := strings.TrimPrefix(got, "#")
-		if !strings.HasPrefix(base, "item-box-") {
-			t.Errorf("compact id %q does not use the leaf-only form 'item-box-<hash>'", got)
+// TestID_FullPath pins the default: an id is the whole field-name path
+// and the method, however long.
+func TestID_FullPath(t *testing.T) {
+	for _, tc := range []struct {
+		root any
+		expr any
+		want string
+	}{
+		{&deepRoot{}, []any{deepTemplates{}, degComp.Box}, "organisations-organisation-engineering-report-templates-item-box"},
+		{&degRoot{}, []any{degAlpha{}, degComp.Box}, "alpha-item-box"},
+		{&degRoot{}, []any{degBeta{}, degComp.Box}, "beta-item-box"},
+	} {
+		sp, err := Mount(http.NewServeMux(), tc.root, "/", "App")
+		if err != nil {
+			t.Fatal(err)
 		}
-		if suffix := strings.TrimPrefix(base, "item-box-"); len(suffix) != 4 {
-			t.Errorf("compact id %q hash suffix = %q, want 4 hex chars", got, suffix)
+		got, err := sp.ID(tc.expr)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if alphaC == betaC {
-		t.Fatalf("compact ids collide despite distinct paths: %q", alphaC)
-	}
-
-	// Stability: recomputing yields the identical hash.
-	again, err := IDTarget(ctx, []any{degAlpha{}, degComp.Box})
-	if err != nil {
-		t.Fatalf("alpha compact again: %v", err)
-	}
-	if again != alphaC {
-		t.Errorf("hash not stable across calls: %q then %q", alphaC, again)
+		if got != tc.want {
+			t.Errorf("ID = %q, want %q", got, tc.want)
+		}
 	}
 }
 
-// TestWithMaxIDLength verifies the option threads through Mount and drives
-// the same full-vs-compact decision via the public API.
-func TestWithMaxIDLength(t *testing.T) {
-	mux := http.NewServeMux()
-	sp, err := Mount(mux, &degRoot{}, "/", "App", WithMaxIDLength(8))
+// TestWithHashedIDs pins the hashed form: leaf, method and a 6-hex hash of
+// the path. Two pages sharing a leaf name get distinct hashes, each id
+// depends on its own path alone, and Parse agrees with Mount.
+func TestWithHashedIDs(t *testing.T) {
+	hashed := regexp.MustCompile(`^item-box-[0-9a-f]{6}$`)
+	sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithHashedIDs())
 	if err != nil {
-		t.Fatalf("Mount: %v", err)
+		t.Fatal(err)
 	}
-	got, err := sp.IDTarget([]any{degAlpha{}, degComp.Box})
+	alpha, err := sp.ID([]any{degAlpha{}, degComp.Box})
 	if err != nil {
-		t.Fatalf("IDTarget: %v", err)
+		t.Fatal(err)
 	}
-	if !strings.HasPrefix(strings.TrimPrefix(got, "#"), "item-box-") {
-		t.Errorf("with maxIDLen=8, id = %q, want compact 'item-box-<hash>' form", got)
+	beta, err := sp.ID([]any{degBeta{}, degComp.Box})
+	if err != nil {
+		t.Fatal(err)
 	}
-}
+	for _, id := range []string{alpha, beta} {
+		if !hashed.MatchString(id) {
+			t.Errorf("hashed id %q is not item-box-<6 hex>", id)
+		}
+	}
+	if alpha == beta {
+		t.Fatalf("hashed ids collide despite distinct paths: %q", alpha)
+	}
+	if want := "item-box-" + pathHash([]string{"alpha", "item"}); alpha != want {
+		t.Errorf("hashed id = %q, want %q (hash of the page's own path)", alpha, want)
+	}
 
-// TestWithMaxIDLength_Parse pins that Parse honours the option too, so a
-// test rendering under Parse+PageContext gets the ids production does.
-func TestWithMaxIDLength_Parse(t *testing.T) {
-	mounted, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithMaxIDLength(8))
+	target, err := sp.IDTarget([]any{degAlpha{}, degComp.Box})
 	if err != nil {
-		t.Fatalf("Mount: %v", err)
+		t.Fatal(err)
 	}
-	parsed, err := Parse(&degRoot{}, "/", "App", WithMaxIDLength(8))
+	if target != "#"+alpha {
+		t.Errorf("IDTarget = %q, want %q", target, "#"+alpha)
+	}
+
+	parsed, err := Parse(&degRoot{}, "/", "App", WithHashedIDs())
 	if err != nil {
-		t.Fatalf("Parse: %v", err)
+		t.Fatal(err)
 	}
-	ref := []any{degAlpha{}, degComp.Box}
-	want, err := mounted.IDTarget(ref)
+	ctx := parsed.PageContext(context.Background())
+	if got, err := ID(ctx, []any{degAlpha{}, degComp.Box}); err != nil || got != alpha {
+		t.Errorf("Parse with WithHashedIDs: ID = %q, %v; want Mount's %q", got, err, alpha)
+	}
+
+	// Ids depend only on a page's own path: the deep tree's hashed id
+	// is the hash of its path, not influenced by other pages.
+	deep, err := Mount(http.NewServeMux(), &deepRoot{}, "/", "App", WithHashedIDs())
 	if err != nil {
-		t.Fatalf("Mount IDTarget: %v", err)
+		t.Fatal(err)
 	}
-	got, err := parsed.IDTarget(ref)
+	got, err := deep.ID([]any{deepTemplates{}, degComp.Box})
 	if err != nil {
-		t.Fatalf("Parse IDTarget: %v", err)
+		t.Fatal(err)
 	}
-	if got != want {
-		t.Errorf("Parse id = %q, Mount id = %q; want equal", got, want)
+	path := []string{"organisations", "organisation", "engineering", "report-templates", "item"}
+	if want := "item-box-" + pathHash(path); got != want || strings.Contains(got, "organisations") {
+		t.Errorf("deep hashed id = %q, want %q", got, want)
 	}
 }

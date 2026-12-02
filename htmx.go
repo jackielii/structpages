@@ -142,12 +142,12 @@ func componentByID(id string, pn *PageNode, pc *parseContext) string {
 //  3. Suffix match (best overlap): "load-more" → EventListLoadMore
 //
 // Pass 0 is the true inverse of ID()/IDTarget(): it reproduces the id the
-// page actually emitted, accounting for the full field-path prefix, the
-// maxIDLen budget, and the compact "<leaf>-<method>-<hash>" degradation a
-// long id collapses to. The field-name heuristic in passes 1–3 reconstructs
-// ids from pn.Name alone and so cannot regenerate that hash suffix — before
-// pass 0, any id that compacted past maxIDLen was unroutable and the request
-// silently fell back to rendering Page (the full layout) into the swap target.
+// page actually emitted, the full field-path prefix or, with
+// WithHashedIDs, the "<leaf>-<method>-<hash>" form. The field-name
+// heuristic in passes 1–3 reconstructs ids from pn.Name alone, so it can't
+// regenerate a parent path or a hash; without pass 0 such an id would be
+// unroutable and the request would silently fall back to rendering Page
+// (the full layout) into the swap target.
 // Passes 1–3 remain for partial-id ergonomics and for callers with no pc
 // (pc == nil — e.g. a selector invoked outside the request pipeline).
 //

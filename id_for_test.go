@@ -1001,7 +1001,7 @@ func TestID_ErrorPaths(t *testing.T) {
 
 // Test componentID with a nil node (standalone function)
 func TestComponentID_StandaloneFunction(t *testing.T) {
-	pc := &parseContext{maxIDLen: defaultMaxIDLen}
+	pc := &parseContext{}
 
 	// Raw ID for standalone function (no page prefix)
 	id := pc.componentID(nil, "UserStatsWidget", true)

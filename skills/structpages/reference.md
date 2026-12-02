@@ -14,7 +14,7 @@ func Parse(page any, route, title string, options ...Option) (*StructPages, erro
 `http.DefaultServeMux`). `route` is the base path (usually `"/"`), `title` the root page title.
 
 `Parse` builds the same tree without registering anything; use it in tests and tooling. It applies
-`WithArgs`, `WithURLPrefix`, `WithTargetSelector` and `WithMaxIDLength`, so its ids match `Mount`'s;
+`WithArgs`, `WithURLPrefix`, `WithTargetSelector` and `WithHashedIDs`, so its ids match `Mount`'s;
 middleware and error-handler options are inert. Unlike `Mount`, it doesn't resolve request args or check
 `Props`, `ServeHTTP` and component parameters for ambiguous dependencies.
 
@@ -144,9 +144,8 @@ Input forms:
 `IDTarget` prefixes `#` to every resolved id.
 
 **Format.** The kebab-cased field-name path from the root (root excluded) joined with the method:
-`admin-users-user-list`. Longer than the budget (`WithMaxIDLength`, default 40) it becomes the leaf page plus
-method, `users-user-list`, with a 4-hex hash appended when another node shares the leaf page name. An id only changes when that node
-is renamed or moved. Kebab conversion: `HTMLParser` → `html-parser`; underscores and hyphens separate words
+`admin-users-user-list`, however deep. With `WithHashedIDs` it is the leaf page, the method and a 6-hex hash
+of the path instead: `users-user-list-1a2b3c`. Either way an id only changes when that node is renamed or moved. Kebab conversion: `HTMLParser` → `html-parser`; underscores and hyphens separate words
 too (`Row_Edit` → `row-edit`), so a name never kebab-cases to `--` or a leading or trailing `-`; letters of any script
 are lowercased.
 
@@ -179,7 +178,7 @@ instance before loading it.
 | `WithMiddlewares(mw ...MiddlewareFunc)` | Global middleware, first is outermost, runs before page `Middlewares`. |
 | `WithTargetSelector(TargetSelector)` | Reads what each request wants into a `RenderTarget`. **No default**: without it every request wants `Page`. htmx apps pass `HTMXRenderTarget` (htmx 1/2) or `HTMXv4RenderTarget` (htmx 4). |
 | `WithURLPrefix(prefix string)` | Prefix added to generated URLs when served behind `StripPrefix` or a proxy. Routing unchanged. |
-| `WithMaxIDLength(n int)` | Id budget before the compact form. Ids only, never routes. |
+| `WithHashedIDs()` | Short ids: leaf page, method, hash of the path (`users-user-list-1a2b3c`) instead of the full path. Ids only, never routes. |
 | `WithWarnEmptyRoute(func(*PageNode))` | Called for pages with no handler and no children (skipped). `nil` prints a default warning; a no-op func silences it. |
 
 ## Page methods

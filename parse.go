@@ -21,21 +21,19 @@ type parseContext struct {
 	// does NOT affect route registration — that is controlled by Mount's
 	// route argument.
 	urlPrefix string
-	// maxIDLen is the character budget for a generated element id before
-	// it degrades from the readable full-path form to the compact
-	// leaf-only form. Defaults to defaultMaxIDLen; overridable via
-	// WithMaxIDLength.
-	maxIDLen int
+	// hashIDs selects hashed element ids (WithHashedIDs): leaf, method
+	// and a hash of the path, instead of the full field-name path.
+	hashIDs bool
 
 	// componentIndex maps every component's generated id to its page and
-	// method. Mount and Parse build it once maxIDLen is final.
+	// method. Mount and Parse build it once hashIDs is final.
 	componentIndexOnce sync.Once
 	componentIndex     map[string]componentRef
 	// componentIDs caches each component's generated id, built with
-	// componentIndex for componentIDsLen, the maxIDLen they were built
+	// componentIndex; componentIDsHashed is the hashIDs they were built
 	// for.
-	componentIDs    map[componentRef]componentIDs
-	componentIDsLen int
+	componentIDs       map[componentRef]componentIDs
+	componentIDsHashed bool
 
 	// pages indexes the page tree for URLFor and ID lookups. The tree is
 	// fixed after parse and lookups run per link, so Mount and Parse build
@@ -145,12 +143,12 @@ func (p *parseContext) componentOwner(id string) (componentRef, bool) {
 }
 
 // buildComponentIndex maps every component's generated id to its page
-// and method and back, once; maxIDLen must be final by then.
+// and method and back, once; hashIDs must be final by then.
 func (p *parseContext) buildComponentIndex() {
 	p.componentIndexOnce.Do(func() {
 		p.componentIndex = make(map[string]componentRef)
 		p.componentIDs = make(map[componentRef]componentIDs)
-		p.componentIDsLen = p.maxIDLen
+		p.componentIDsHashed = p.hashIDs
 		if p.root == nil {
 			return
 		}
@@ -176,7 +174,6 @@ func parsePageTree(route string, page any, args ...any) (*parseContext, error) {
 	pc := &parseContext{
 		args:         make(map[reflect.Type]reflect.Value),
 		segmentCache: make(map[string][]segment),
-		maxIDLen:     defaultMaxIDLen,
 	}
 	for _, v := range args {
 		if err := pc.args.addArg(v); err != nil {

@@ -12,13 +12,13 @@ import (
 // whole trees.
 
 // TestComponentIDCache_matchesBuild pins that cached component ids equal
-// freshly built ones, raw and as selectors, with the default and a
-// configured id length.
+// freshly built ones, raw and as selectors, with full-path and hashed
+// ids.
 func TestComponentIDCache_matchesBuild(t *testing.T) {
-	for _, maxLen := range []int{0, 8} {
+	for _, hashed := range []bool{false, true} {
 		var opts []Option
-		if maxLen > 0 {
-			opts = append(opts, WithMaxIDLength(maxLen))
+		if hashed {
+			opts = append(opts, WithHashedIDs())
 		}
 		sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", opts...)
 		if err != nil {
@@ -31,8 +31,8 @@ func TestComponentIDCache_matchesBuild(t *testing.T) {
 				n++
 				for _, raw := range []bool{true, false} {
 					if got, want := pc.componentID(pn, name, raw), pc.buildComponentID(pn, name, raw); got != want {
-						t.Errorf("maxLen %d: componentID(%s, %s, %v) = %q, want %q",
-							maxLen, pn.FullRoute(), name, raw, got, want)
+						t.Errorf("hashed %v: componentID(%s, %s, %v) = %q, want %q",
+							hashed, pn.FullRoute(), name, raw, got, want)
 					}
 				}
 			}
@@ -43,16 +43,16 @@ func TestComponentIDCache_matchesBuild(t *testing.T) {
 	}
 }
 
-// TestComponentIDCache_staleLength pins that a cache built for one id
-// length is not used after maxIDLen changes, as on a hand-built
+// TestComponentIDCache_staleForm pins that a cache built for one id
+// form is not used after hashIDs changes, as on a hand-built
 // parseContext.
-func TestComponentIDCache_staleLength(t *testing.T) {
+func TestComponentIDCache_staleForm(t *testing.T) {
 	pc, err := parsePageTree("/", &degRoot{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	pc.buildIndexes()
-	pc.maxIDLen = 8
+	pc.hashIDs = true
 	for pn := range pc.root.All() {
 		for name := range pn.Components {
 			if got, want := pc.componentID(pn, name, true), pc.buildComponentID(pn, name, true); got != want {

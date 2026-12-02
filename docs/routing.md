@@ -29,6 +29,8 @@ Supported HTTP methods: `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `CONNEC
 
 Only the `route:` tag is read by the framework — any other tag on a route field is ignored.
 
+The field name is optional. An embedded page type, as in the example above, takes its type name, and that name is what element ids and `Ref` paths use: `home`'s components get ids starting `home-`, and `Ref("home")` names it. Name the field when you want a different name, or when one type is mounted twice.
+
 ## `/{$}` — exact match
 
 Go's ServeMux treats a trailing `/` as a prefix match: `route:"/"` would swallow every unmatched path under the mount point. Use `/{$}` for "exactly this path" — most commonly the index page of a [page group](./concepts.md):
@@ -85,6 +87,71 @@ type adminPages struct {
 A struct like `adminPages` that has no render of its own — no `Page` or `ServeHTTP`, only child pages — is a **page group**. It is never served at its bare path; `/admin` 307-redirects to `/admin/`, which its `/{$}` page serves. `URLFor` on a page group returns the index child's URL with the canonical trailing slash (see [URLFor](./urlfor.md)).
 
 Children register before parents on the mux, so nested-route conflicts resolve correctly without you ordering anything by hand.
+
+### Groups and trailing slashes
+
+Whether a nested struct answers at its bare path depends on whether it has a handler of its own:
+
+| The struct | `/jobs/42` | `/jobs/42/` | `URLFor` gives |
+|---|---|---|---|
+| has a `Page`, `Props` or `ServeHTTP` (it renders, and its children nest under it) | served | 404 | `/jobs/42` |
+| has none, only children, one at `/{$}` (a page group) | 307 to `/jobs/42/` | the `/{$}` child | `/jobs/42/` |
+| has none and no `/{$}` child | 404 | 404 | the group's own path |
+
+The redirect is Go's ServeMux, not structpages: when `/jobs/{jobID}/{$}` is registered and `/jobs/{jobID}` isn't, ServeMux redirects the bare path to the one with the slash, keeping the method and body (307). Links from `URLFor` already point at the slash form, so the redirect only fires for typed or hand-built URLs.
+
+## Organising routes
+
+The struct tree is the URL tree, so it is also how routes are organised. These are suggestions, not rules; what they buy is locality: a feature's routes sit beside its handlers, and the root reads as a list of what the app does.
+
+**The root lists features.** Each field is one feature, mounted at one segment:
+
+```go
+// app/routes.go
+type routes struct {
+    Home    homePage       `route:"/{$} Home"`
+    Jobs    jobs.Routes    `route:"/jobs Jobs"`
+    Dataset dataset.Routes `route:"/dataset Dataset"`
+}
+```
+
+**A feature is a group struct.** Its index is `/{$}`, and its pages, sub-features and records are its fields. A struct type can live in any package, so a feature's routes can sit in the feature's package, beside its handlers; how you lay out the files is up to you.
+
+```go
+// jobs/routes.go
+type Routes struct {
+    Index  listPage  `route:"/{$} Jobs"`
+    New    newPage   `route:"GET /new New job"`
+    Create createJob `route:"POST /new Create"`
+    Job    Job       `route:"/{jobID} Job"`
+}
+```
+
+**One literal segment per tag, plus parameters.** When two or more sibling tags share a leading segment (`/survey/panel`, `/survey/export`), that segment is a group: give it a struct. A single leaf doesn't need wrapping: `route:"/crs/export"` with no siblings under `/crs` can stay as it is.
+
+**Records are groups.** A record is a group at `/{jobID}`: its page is the `/{$}` index, and its actions and sub-pages are siblings of the index. Keep the group itself free of handlers. A group with a `Page` also works (see [the table above](#groups-and-trailing-slashes)), but a group that only groups gives the record one place for what applies to all of it, such as loading the job or checking access, in its `Middlewares`:
+
+```go
+type Job struct {
+    Detail jobPage   `route:"/{$} Job"`
+    Log    logPage   `route:"/log Log"`
+    Cancel cancelJob `route:"POST /cancel Cancel"`
+    Pause  pauseJob  `route:"POST /pause Pause"`
+}
+
+// Every page under the job, the index included.
+func (Job) Middlewares() []structpages.MiddlewareFunc {
+    return []structpages.MiddlewareFunc{loadJob}
+}
+```
+
+**Name parameters after their record**: `{jobID}`, `{surveyID}`, never `{id}`. Nesting makes two levels with parameters common, and a name may appear only once along a path.
+
+**What nesting changes:**
+
+- Element ids are the field-name path, so they grow with depth: `jobs-job-detail-summary`. They stay unique and stable; if the length gets unwieldy, [`WithHashedIDs`](./api.md#withhashedids) makes them short.
+- `URLFor` with a page type doesn't care how deep the page is. A `Ref` is a dotted path, `Ref("Jobs.Job.Cancel")`, which may start at any uniquely named level: `Ref("Job.Cancel")`.
+- `URLFor` on a group gives its index's URL, with the trailing slash.
 
 ## Wildcard routes and static assets
 

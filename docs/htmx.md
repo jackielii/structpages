@@ -66,7 +66,7 @@ Because all three sites derive from the same method reference, renaming the meth
 - the same component on a page mounted at `admin.users` → `"admin-users-todo-list"`
 - `IDTarget` prepends `#`
 
-Including the ancestor path guarantees two different mounts of the same struct never collide. If the full id exceeds the length budget (default 40 chars, see `WithMaxIDLength`) it degrades to the compact leaf-only form with a stable hash suffix when the leaf name is shared.
+Including the ancestor path guarantees two different mounts of the same struct never collide, and an id changes only when its own page is renamed or moved. Ids grow with the tree's depth; if that gets unwieldy, `WithHashedIDs` makes them the page's field name, the method and a hash of the path (`admin-todo-list-1a2b3c`), equally unique and stable.
 
 **Components** (standalone `component` declarations) are prefixed by their package name: `ID(ctx, UserWidget)` → `"<package>-user-widget"`. Plain strings pass through unchanged — `"body" |> target` is `"body"`, not `"#body"` (literal CSS selectors are legitimate; literal URL paths are not).
 

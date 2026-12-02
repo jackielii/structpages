@@ -119,6 +119,26 @@ type adminPages struct {
 - **Prefix subtrees use `{path...}`, not a trailing slash.** Routes are joined with `path.Join`, which
   drops the trailing slash, so `route:"/static/"` registers an exact match. See examples.md §12.
 - Children register before parents; promoted (embedded) methods are ignored; only the `route:` tag is read.
+- **The field name is optional.** An embedded page type takes its type name, which ids and `Ref` paths use.
+- **A group without a handler** answers at `/{$}`; ServeMux redirects its bare path there (307), and
+  `URLFor` gives the slash form. A struct with `Page`, `Props` or `ServeHTTP` is served at its bare path.
+
+### Organising routes (suggestions)
+
+The struct tree is the URL tree; use it to keep a feature's routes beside its handlers.
+
+- **The root lists features**, each a group mounted at one segment: `Jobs jobs.Routes route:"/jobs Jobs"`.
+  A group struct can live in the feature's own package.
+- **One literal segment per tag, plus params.** When sibling tags share a leading segment, make it a group.
+  A lone leaf needn't be wrapped.
+- **Records are groups**: `Job` at `/{jobID}` with its page at `/{$}` and actions and sub-pages as siblings
+  (`POST /cancel`, `/log`). Keep the group free of handlers; put what applies to the whole record in its
+  `Middlewares`, which covers the index and every sibling.
+- **Name params after their record** (`{jobID}`), so nested levels never repeat a name.
+- Nesting lengthens ids (`jobs-job-detail-summary`), which stay unique and stable; `WithHashedIDs` shortens
+  them. Type lookups in `URLFor` ignore depth; a `Ref` may start at any uniquely named level (`Job.Cancel`).
+
+See docs/routing.md "Organising routes".
 
 ## 2. Page shapes
 
@@ -323,9 +343,8 @@ Renaming the method or moving the mount cannot desynchronise the sites because n
 Never hand-write the id at one site and generate it at another.
 
 **Id format.** A page component's id is the page's field-name path from the root plus the method, kebab
-cased: `index-user-list`, or `admin-users-user-list` when nested. Over the length budget (default 40,
-`WithMaxIDLength`) it degrades to the leaf page plus method (`users-user-list`), with a stable hash
-appended when that leaf page name is shared.
+cased: `index-user-list`, or `admin-users-user-list` when nested, however deep. `WithHashedIDs` makes
+it the leaf page, the method and a hash of the path instead (`users-user-list-1a2b3c`).
 A standalone component is prefixed by its Go package (`dashboard-stats-widget`), so same-named components
 in different packages never collide. `target` prepends `#`. Plain strings pass through both unchanged:
 `"body" |> target` is `body`.
