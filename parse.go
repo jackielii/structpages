@@ -21,21 +21,17 @@ type parseContext struct {
 	// does NOT affect route registration — that is controlled by Mount's
 	// route argument.
 	urlPrefix string
-	// maxIDLen is the character budget for a generated element id before
-	// it degrades from the readable full-path form to the compact
-	// leaf-only form. Defaults to defaultMaxIDLen; overridable via
-	// WithMaxIDLength.
-	maxIDLen int
+	// ids builds component ids (WithIDFunc); nil means defaultID. Set
+	// before the tree is checked, never after.
+	ids idFunc
 
 	// componentIndex maps every component's generated id to its page and
-	// method. Mount and Parse build it once maxIDLen is final.
+	// method. Mount and Parse build it once the id options are set.
 	componentIndexOnce sync.Once
 	componentIndex     map[string]componentRef
 	// componentIDs caches each component's generated id, built with
-	// componentIndex for componentIDsLen, the maxIDLen they were built
-	// for.
-	componentIDs    map[componentRef]componentIDs
-	componentIDsLen int
+	// componentIndex.
+	componentIDs map[componentRef]componentIDs
 
 	// pages indexes the page tree for URLFor and ID lookups. The tree is
 	// fixed after parse and lookups run per link, so Mount and Parse build
@@ -145,24 +141,10 @@ func (p *parseContext) componentOwner(id string) (componentRef, bool) {
 }
 
 // buildComponentIndex maps every component's generated id to its page
-// and method and back, once; maxIDLen must be final by then.
+// and method and back, once; the id options must be set by then. Mount
+// and Parse build it through indexComponents, which reports errors.
 func (p *parseContext) buildComponentIndex() {
-	p.componentIndexOnce.Do(func() {
-		p.componentIndex = make(map[string]componentRef)
-		p.componentIDs = make(map[componentRef]componentIDs)
-		p.componentIDsLen = p.maxIDLen
-		if p.root == nil {
-			return
-		}
-		for pn := range p.root.All() {
-			for name := range pn.Components {
-				ref := componentRef{page: pn, method: name}
-				raw := p.buildComponentID(pn, name, true)
-				p.componentIndex[raw] = ref
-				p.componentIDs[ref] = componentIDs{raw: raw, target: "#" + raw}
-			}
-		}
-	})
+	_ = p.indexComponents()
 }
 
 // buildIndexes builds the lookup indexes up front, so no request pays for
@@ -173,10 +155,16 @@ func (p *parseContext) buildIndexes() {
 }
 
 func parsePageTree(route string, page any, args ...any) (*parseContext, error) {
+	return parsePageTreeWith(nil, route, page, args...)
+}
+
+// parsePageTreeWith parses page's tree with the idFunc its element ids
+// use (nil for the default), which the id uniqueness check needs.
+func parsePageTreeWith(ids idFunc, route string, page any, args ...any) (*parseContext, error) {
 	pc := &parseContext{
 		args:         make(map[reflect.Type]reflect.Value),
 		segmentCache: make(map[string][]segment),
-		maxIDLen:     defaultMaxIDLen,
+		ids:          ids,
 	}
 	for _, v := range args {
 		if err := pc.args.addArg(v); err != nil {
@@ -189,7 +177,7 @@ func parsePageTree(route string, page any, args ...any) (*parseContext, error) {
 	}
 	pc.root = topNode
 	pc.assignIDPaths()
-	if err := pc.checkIDUniqueness(); err != nil {
+	if err := pc.indexComponents(); err != nil {
 		return nil, err
 	}
 	return pc, nil

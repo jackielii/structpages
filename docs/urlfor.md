@@ -141,7 +141,7 @@ For page components, `Ref("PageName.MethodName")` works with `ID`/`IDTarget`:
 
 ```go
 id, err := structpages.ID(ctx, structpages.Ref("userPage.UserList"))
-// → "user-page-user-list"
+// → "user-page-8551e0-user-list"
 ```
 
 An unqualified method name (`Ref("UserList")`) resolves only if exactly one page has that method; ambiguity errors with the candidates listed.
@@ -194,7 +194,7 @@ Disambiguate by field name:
 
 ```go
 url, err := structpages.URLFor(ctx, structpages.Ref("featured"))     // → "/featured"
-id, err := structpages.IDTarget(ctx, structpages.Ref("featured.Page")) // → "#featured-page"
+id, err := structpages.IDTarget(ctx, structpages.Ref("featured.Page")) // → "#featured-d56231-page"
 ```
 
 The `[]any{Parent{}, Leaf{}}` chain doesn't help here, since both mounts share one type. Aliases are fine for routing and rendering; only type-based lookup is affected.
@@ -212,7 +212,7 @@ component (p index) Content(props IndexProps) {
 }
 ```
 
-`ID(ctx, index.TodoList)` returns the page's full field-name path joined with the method — `"index-todo-list"` for a top-level page, `"admin-users-todo-list"` when nested; `IDTarget` prepends `#`. Plain strings pass through both functions unchanged — `"body" |> target` is `"body"`, not `"#body"`. The full id scheme, multi-mount disambiguation, and the swap loop are covered in [HTMX Integration](./htmx.md).
+`ID(ctx, index.TodoList)` returns the page's field name, a hash of the page's path and the method: `"index-1bc04b-todo-list"` for a top-level page, `"users-6abed2-todo-list"` when nested under `admin`; `IDTarget` prepends `#`. With `WithIDFunc` and the full-path recipe the path itself names the page: `"admin-users-todo-list"`. Plain strings pass through both functions unchanged — `"body" |> target` is `"body"`, not `"#body"`. The full id scheme, multi-mount disambiguation, and the swap loop are covered in [HTMX Integration](./htmx.md).
 
 ## Active navigation
 

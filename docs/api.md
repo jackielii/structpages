@@ -117,13 +117,32 @@ structpages.WithTargetSelector(structpages.HTMXv4RenderTarget) // htmx 4
 
 Set how every request is read: the selector returns the `RenderTarget`, what the request wants. **There is no default htmx selector**: without this option every request wants `Page`, so an htmx app must choose the selector for its htmx version. A custom `TargetSelector` can return any `RenderTarget`; the framework only calls its `Is`. See [How a Request Is Rendered](./rendering.md#what-the-request-wants-the-target-selector) and [custom target selectors](./htmx.md#custom-target-selectors).
 
-### WithMaxIDLength
+### WithIDFunc
 
 ```go
-structpages.WithMaxIDLength(60) // default 40
+structpages.WithIDFunc(func(path []string) string { return myID(path) })
 ```
 
-Character budget for generated element ids before they degrade from the readable full-path form (`admin-users-user-list`) to the compact form of the last path segment and the method (`users-user-list`, plus a stable hash suffix when the leaf name is not unique). Affects id generation only, never routing.
+Build generated element ids yourself. The function gets the component's id path, the page's kebab-cased field names from the root and then the kebab-cased method (`["admin", "users", "user-list"]`), and returns the whole id. The default is the page's field name, the first 6 hex digits of the SHA-256 of the page's path joined with `/`, and the method: `users-6abed2-user-list`.
+
+**Full-path ids** spell out where a component lives, `admin-users-user-list`, and grow with the tree's depth. They're ids you can write by hand from the struct tree:
+
+```go
+structpages.WithIDFunc(func(path []string) string {
+    return strings.Join(path, "-")
+})
+```
+
+**Hash-only ids** are short and opaque. Start them with a letter:
+
+```go
+structpages.WithIDFunc(func(path []string) string {
+    sum := sha256.Sum256([]byte(strings.Join(path, "/")))
+    return "c" + hex.EncodeToString(sum[:4]) // "c3f9a01b2"
+})
+```
+
+The id must be the same for the same path, start with a letter (so `#`+id is a CSS selector for `IDTarget` and `hx-target`), and use letters, digits, `-` and `_`, without a trailing `-` or `--` (the `Key` separator). `Mount` calls the function once per page component and reports an id that breaks these rules and ids that collide. Uniqueness is up to the function: the full-path recipe can collide where the default doesn't (page `Users`' `ListRow` and its child `List`'s `Row` are both `users-list-row`), and `Mount` says so. `ID` on a page method that isn't a component calls the function when asked, possibly from concurrent requests, without these checks. Given more than once, the last one wins. Every form is stable as long as the function depends on the path alone: an id changes only when its own page is renamed or moved. Standalone function components keep their package-prefixed ids (`dashboard-stats-widget`); the function applies to page components only. Affects id generation only, never routing.
 
 ### WithURLPrefix
 
@@ -241,7 +260,7 @@ structpages.WithTargetSelector(structpages.HTMXRenderTarget)
 The `TargetSelector` for htmx 1.x and 2.x; opt in with `WithTargetSelector`. Non-HTMX requests (no `HX-Request: true`), or HTMX requests with no `HX-Target`, select the `Page` method. Otherwise the `HX-Target` value is matched against the page's components:
 
 - **Keyed ids**: an id `Key()` emits (`<component id>--<escaped key>`) matches only exactly: the component id must be one of the page's real generated ids. The target `Is` that component and carries the key for `KeyOf`. A keyed id never goes through the passes below.
-- **Pass 0 — authoritative**: compare against each component's *real generated id* — the same value `ID()` emits, including the full field-path prefix and any length-budget compaction. This is the true inverse of `ID`/`IDTarget`.
+- **Pass 0 — authoritative**: compare against each component's *real generated id* — the same value `ID()` emits, whatever `WithIDFunc` built. This is the true inverse of `ID`/`IDTarget`.
 - **Pass 1 — exact heuristics**: `<pageprefix>-<componentid>`, then bare `<componentid>`.
 - **Pass 2 — suffix match (longest wins)**: full id ends with target; target ends with full id; or target ends with `<componentid>` *only when* target starts with `<pageprefix>-` (guards against cross-page false matches).
 

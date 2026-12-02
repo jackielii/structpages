@@ -14,7 +14,7 @@ func Parse(page any, route, title string, options ...Option) (*StructPages, erro
 `http.DefaultServeMux`). `route` is the base path (usually `"/"`), `title` the root page title.
 
 `Parse` builds the same tree without registering anything; use it in tests and tooling. It applies
-`WithArgs`, `WithURLPrefix`, `WithTargetSelector` and `WithMaxIDLength`, so its ids match `Mount`'s;
+`WithArgs`, `WithURLPrefix`, `WithTargetSelector` and `WithIDFunc`, so its ids match `Mount`'s;
 middleware and error-handler options are inert. Unlike `Mount`, it doesn't resolve request args or check
 `Props`, `ServeHTTP` and component parameters for ambiguous dependencies.
 
@@ -131,9 +131,10 @@ is, so put pre-encoded query text there (`"?" + values.Encode()`). Auto-filled v
 
 Input forms:
 
-- **Method expression** `Index.UserList` or **bound method** `p.UserList` → `index-user-list` (page path +
-  method).
-- **Standalone function** `StatsWidget` → `<package>-stats-widget` (short package name prefix).
+- **Method expression** `Index.UserList` or **bound method** `p.UserList` → `index-1bc04b-user-list` (page
+  name, path hash, method).
+- **Standalone function** `StatsWidget` → `<package>-stats-widget` (short package name prefix; `WithIDFunc`
+  doesn't apply).
 - **Chain** `[]any{adminRoot{}, dashboard{}, "Header"}` or `[]any{adminRoot{}, dashboard.Header}`. A trailing
   method expression whose receiver is the last chain step collapses into it; otherwise its receiver is
   resolved as one more child step.
@@ -143,10 +144,11 @@ Input forms:
 
 `IDTarget` prefixes `#` to every resolved id.
 
-**Format.** The kebab-cased field-name path from the root (root excluded) joined with the method:
-`admin-users-user-list`. Longer than the budget (`WithMaxIDLength`, default 40) it becomes the leaf page plus
-method, `users-user-list`, with a 4-hex hash appended when another node shares the leaf page name. An id only changes when that node
-is renamed or moved. Kebab conversion: `HTMLParser` → `html-parser`; underscores and hyphens separate words
+**Format.** The page's field name, a 6-hex hash of its field-name path from the root (root excluded), and
+the method, kebab-cased: `users-6abed2-user-list` for `admin.users`. `WithIDFunc` takes any function from that
+path and method to the id: `strings.Join(path, "-")` gives `admin-users-user-list`. Standalone function ids
+keep their package prefix whatever `WithIDFunc` does. Either
+way an id only changes when that node is renamed or moved. Kebab conversion: `HTMLParser` → `html-parser`; underscores and hyphens separate words
 too (`Row_Edit` → `row-edit`), so a name never kebab-cases to `--` or a leading or trailing `-`; letters of any script
 are lowercased.
 
@@ -160,7 +162,7 @@ component.
 `Key(ctx, X, k)` is the id of one instance of a component rendered per item: `ID(ctx, X)`, `--`, and `k`
 with `[A-Za-z0-9-]` kept and any other byte (`_` included) written as `_XX`, lowercase hex. `X` takes the
 forms `ID` takes except a plain string, which is an error; `KeyTarget` prefixes `#`. An empty key is an
-error. The key is outside the length budget. Generated ids never contain `--` (a function's package path
+error. Generated ids never contain `--` (a function's package path
 element is kebab-cased with hyphen runs collapsed), so the first one ends the component id.
 
 `KeyOf(t)` returns the key of a keyed target, `""` otherwise; read it after `t.Is` names the component (a
@@ -179,7 +181,7 @@ instance before loading it.
 | `WithMiddlewares(mw ...MiddlewareFunc)` | Global middleware, first is outermost, runs before page `Middlewares`. |
 | `WithTargetSelector(TargetSelector)` | Reads what each request wants into a `RenderTarget`. **No default**: without it every request wants `Page`. htmx apps pass `HTMXRenderTarget` (htmx 1/2) or `HTMXv4RenderTarget` (htmx 4). |
 | `WithURLPrefix(prefix string)` | Prefix added to generated URLs when served behind `StripPrefix` or a proxy. Routing unchanged. |
-| `WithMaxIDLength(n int)` | Id budget before the compact form. Ids only, never routes. |
+| `WithIDFunc(func(path []string) string)` | Builds ids from the field-name path plus method (`[admin users user-list]`); a bare hash works. Starts with a letter; letters, digits, `-`, `_`; no `--`. Last one wins. |
 | `WithWarnEmptyRoute(func(*PageNode))` | Called for pages with no handler and no children (skipped). `nil` prints a default warning; a no-op func silences it. |
 
 ## Page methods

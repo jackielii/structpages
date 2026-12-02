@@ -21,6 +21,13 @@ type methodInfo struct {
 	packageName      string       // short package name, for standalone functions
 	isBound          bool
 	isFunction       bool // true for standalone functions (not methods)
+
+	// fnIDs is a standalone function's element id, raw and as a selector,
+	// computed on first use. It depends only on the package and function
+	// names, never on a page tree, so it lives here, cached once per
+	// function for the process (see functionID).
+	fnIDsOnce sync.Once
+	fnIDs     componentIDs
 }
 
 // Global cache for method info to avoid repeated runtime.FuncForPC calls

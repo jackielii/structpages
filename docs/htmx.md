@@ -60,13 +60,13 @@ Because all three sites derive from the same method reference, renaming the meth
 
 ## How ids are generated
 
-`structpages.ID` / `structpages.IDTarget` (the `id` / `target` filters) generate deterministic element IDs from method references. The id is the page's **full field-name path from the root** joined with the method:
+`structpages.ID` / `structpages.IDTarget` (the `id` / `target` filters) generate deterministic element IDs from method references. The id is the page's field name, **a hash of its field-name path from the root**, and the method:
 
-- `ID(ctx, index.TodoList)` → `"index-todo-list"` for a top-level page
-- the same component on a page mounted at `admin.users` → `"admin-users-todo-list"`
+- `ID(ctx, index.TodoList)` → `"index-1bc04b-todo-list"` for a top-level page
+- the same component on a page mounted at `admin.users` → `"users-6abed2-todo-list"`
 - `IDTarget` prepends `#`
 
-Including the ancestor path guarantees two different mounts of the same struct never collide. If the full id exceeds the length budget (default 40 chars, see `WithMaxIDLength`) it degrades to the compact leaf-only form with a stable hash suffix when the leaf name is shared.
+Hashing the ancestor path guarantees two different mounts of the same struct never collide, and an id changes only when its own page is renamed or moved, never because of other pages. Ids stay short however deep the tree. [`WithIDFunc`](./api.md#withidfunc) builds ids from that path and the method any other way: joined, `"admin-users-todo-list"`, which is stable, longer, says where the component lives, and can collide where the default doesn't (`Mount` reports it); or a bare hash.
 
 **Components** (standalone `component` declarations) are prefixed by their package name: `ID(ctx, UserWidget)` → `"<package>-user-widget"`. Plain strings pass through unchanged — `"body" |> target` is `"body"`, not `"#body"` (literal CSS selectors are legitimate; literal URL paths are not).
 
@@ -242,7 +242,7 @@ component (p SeriesPage) Row(s Series) {
 }
 ```
 
-The key works like React's `key`: it is the item's identity, taken from its data and unique among the component's instances. Unlike React's, it comes back to the server. With `HTMXRenderTarget` or `HTMXv4RenderTarget`, a request targeting `series-page-row--3f2a…` `Is` `Row`, and `structpages.KeyOf(t)` returns the key, so Props loads only that item:
+The key works like React's `key`: it is the item's identity, taken from its data and unique among the component's instances. Unlike React's, it comes back to the server. With `HTMXRenderTarget` or `HTMXv4RenderTarget`, a request targeting `series-page-1974b2-row--3f2a…` `Is` `Row`, and `structpages.KeyOf(t)` returns the key, so Props loads only that item:
 
 ```go
 func (p SeriesPage) Props(r *http.Request, t structpages.RenderTarget, s *Store) ([]Series, Series, error) {

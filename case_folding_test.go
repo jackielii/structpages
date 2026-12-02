@@ -82,7 +82,7 @@ type snakeRoot struct {
 // request for it selects the component.
 func TestID_underscoreNames(t *testing.T) {
 	mux := http.NewServeMux()
-	sp, err := Mount(mux, snakeRoot{}, "/", "App", WithTargetSelector(HTMXRenderTarget))
+	sp, err := mountFullPath(mux, snakeRoot{}, "/", "App", WithTargetSelector(HTMXRenderTarget))
 	if err != nil {
 		t.Fatalf("Mount: %v", err)
 	}
@@ -112,7 +112,7 @@ func (snakeTwinPage) Row_Edit() component { return testComponent{"ROW_EDIT"} }
 // Names that kebab-case alike can't share a page: Mount reports the id
 // both would get instead of rendering duplicate ids.
 func TestID_namesKebabCasingAlikeAreAnError(t *testing.T) {
-	_, err := Mount(http.NewServeMux(), struct {
+	_, err := mountFullPath(http.NewServeMux(), struct {
 		Twin snakeTwinPage `route:"/twin Twin"`
 	}{}, "/", "App")
 	if err == nil || !strings.Contains(err.Error(), `"twin-row-edit"`) {

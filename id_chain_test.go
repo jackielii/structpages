@@ -30,7 +30,7 @@ type chainRoot struct {
 }
 
 func TestID_ChainForm(t *testing.T) {
-	pc, err := parsePageTree("/", &chainRoot{})
+	pc, err := parsePageTreeFullPath("/", &chainRoot{})
 	if err != nil {
 		t.Fatalf("parsePageTree: %v", err)
 	}

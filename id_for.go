@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode"
 )
 
 // ID generates a raw HTML ID for a component method (without "#" prefix).
@@ -421,29 +423,12 @@ func findPagesWithMethod(pc *parseContext, methodName string) []*PageNode {
 	return pc.pageIndex().byMethod[methodName]
 }
 
-// defaultMaxIDLen is the character budget for a generated element id
-// before it degrades from the readable full-path form to the compact
-// leaf-only form. Overridable via WithMaxIDLength.
-const defaultMaxIDLen = 40
-
-// assignIDPaths populates idPath and idCompactSuffix on every node in
-// the tree. idPath is the kebab-cased field-name path from the root
-// (root excluded) down to the node; for the root itself it is the
-// root's own kebab name. A node whose leaf name is shared by another
-// node gets a stable "-<hash>" compact suffix so the leaf-only id form
-// stays unique.
+// assignIDPaths populates idPath on every node in the tree: the
+// kebab-cased field-name path from the root (root excluded) down to the
+// node; for the root itself it is the root's own kebab name.
 func (p *parseContext) assignIDPaths() {
-	leafCount := make(map[string]int)
 	for node := range p.root.All() {
 		node.idPath = idPathFor(node)
-		leafCount[node.idPath[len(node.idPath)-1]]++
-	}
-	for node := range p.root.All() {
-		if leafCount[node.idPath[len(node.idPath)-1]] > 1 {
-			node.idCompactSuffix = "-" + shortHash(strings.Join(node.idPath, "/"))
-		} else {
-			node.idCompactSuffix = ""
-		}
 	}
 }
 
@@ -462,47 +447,103 @@ func idPathFor(node *PageNode) []string {
 	return segs
 }
 
-// shortHash returns the first 4 hex characters (16 bits) of the SHA-256
-// of s — a stable, deterministic disambiguator for colliding leaf names.
-func shortHash(s string) string {
-	sum := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(sum[:])[:4]
+// idFunc builds a page component's element id from its id path: the
+// kebab-cased field names from the root to the page, then the kebab-cased
+// method ("jobs", "job", "detail", "summary").
+type idFunc func(path []string) string
+
+// defaultID is the page's field name, a hash of the page's path and the
+// method: "detail-1a2b3c-summary". The hash covers the page alone, so a
+// page's components share it.
+func defaultID(path []string) string {
+	page, method := path[:len(path)-1], path[len(path)-1]
+	return page[len(page)-1] + "-" + pathHash(page) + "-" + method
 }
 
-// checkIDUniqueness verifies that no two distinct (node, component
-// method) pairs resolve to the same element id under the current
-// maxIDLen. The path-based scheme guarantees this except for an
-// astronomically unlikely hash collision, which we surface here rather
-// than ship silently.
-func (p *parseContext) checkIDUniqueness() error {
-	type owner struct{ route, method string }
-	seen := make(map[string]owner)
-	for node := range p.root.All() {
-		for method := range node.Components {
-			id := p.buildComponentID(node, method, true)
-			cur := owner{route: node.FullRoute(), method: method}
-			if prev, ok := seen[id]; ok && prev != cur {
-				return fmt.Errorf(
-					"element id %q is produced by both %s.%s and %s.%s; "+
-						"rename a mount field to disambiguate",
-					id, prev.route, prev.method, cur.route, cur.method)
+// validID reports why id can't be an element id WithIDFunc's function
+// returns, or "" when it can: it must start with a letter, so "#"+id is a
+// CSS selector, be of letters, digits, '-' and '_', and neither end with
+// '-' nor hold "--", which Key uses as its separator. Letters and digits
+// of any script count, as in CSS identifiers.
+func validID(id string) string {
+	switch {
+	case id == "":
+		return "is empty"
+	case strings.HasSuffix(id, "-"):
+		return "ends with '-'"
+	case strings.Contains(id, keySep):
+		return "contains " + strconv.Quote(keySep) + ", Key's separator"
+	}
+	for i, r := range id {
+		if i == 0 && !unicode.IsLetter(r) {
+			return "doesn't start with a letter, so \"#\"+id isn't a CSS selector"
+		}
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '_' {
+			return "contains " + strconv.QuoteRune(r) + "; use letters, digits, '-' and '_'"
+		}
+	}
+	return ""
+}
+
+// pathHash returns the first 6 hex characters (24 bits) of the SHA-256
+// of a node's id path: what tells apart two default ids with the same
+// field name and method. It depends on the node's own path alone,
+// so it doesn't change when other pages are added or removed.
+func pathHash(path []string) string {
+	sum := sha256.Sum256([]byte(strings.Join(path, "/")))
+	return hex.EncodeToString(sum[:])[:6]
+}
+
+// indexComponents builds the component id index (buildComponentIndex)
+// and reports what makes it unusable: an id WithIDFunc's function returns
+// that validID rejects, or two distinct (node, component method) pairs
+// with the same id. Each component's id is computed once, so what is
+// checked is what is served. Default ids collide only on a hash collision
+// between two pages sharing a field name and method; they aren't run
+// through validID, so field names of any form keep mounting as before.
+func (p *parseContext) indexComponents() error {
+	var err error
+	p.componentIndexOnce.Do(func() { err = p.fillComponentIndex() })
+	return err
+}
+
+func (p *parseContext) fillComponentIndex() error {
+	p.componentIndex = make(map[string]componentRef)
+	p.componentIDs = make(map[componentRef]componentIDs)
+	if p.root == nil {
+		return nil
+	}
+	custom := p.ids != nil
+	for pn := range p.root.All() {
+		for name := range pn.Components {
+			ref := componentRef{page: pn, method: name}
+			raw := p.buildComponentID(pn, name, true)
+			if why := validID(raw); custom && why != "" {
+				return fmt.Errorf("element id %q of %s.%s %s; check WithIDFunc's function",
+					raw, pn.FullRoute(), name, why)
 			}
-			seen[id] = cur
+			if prev, ok := p.componentIndex[raw]; ok && prev != ref {
+				hint := "rename a mount field or method to disambiguate"
+				if custom {
+					hint = "make WithIDFunc's function tell them apart, or rename a mount field or method"
+				}
+				return fmt.Errorf("element id %q is produced by both %s.%s and %s.%s; %s",
+					raw, prev.page.FullRoute(), prev.method, pn.FullRoute(), name, hint)
+			}
+			p.componentIndex[raw] = ref
+			p.componentIDs[ref] = componentIDs{raw: raw, target: "#" + raw}
 		}
 	}
 	return nil
 }
 
-// componentID constructs the HTML id string for a method on node.
-//
-// It prefers the readable full-path form (every ancestor field name
-// joined); if that exceeds maxIDLen it degrades to the compact
-// leaf-only form, with a stable hash suffix appended when the leaf name
-// is not unique in the tree. A nil node yields the bare method name.
+// componentID constructs the HTML id string for a method on node: the
+// node's field name, a hash of its field-name path and the kebab-cased
+// method ("detail-1a2b3c-summary"), or what WithIDFunc's function builds.
+// A nil node yields the bare method name.
 func (p *parseContext) componentID(node *PageNode, methodName string, rawID bool) string {
 	p.buildComponentIndex()
-	if ids, ok := p.componentIDs[componentRef{page: node, method: methodName}]; ok &&
-		p.componentIDsLen == p.maxIDLen {
+	if ids, ok := p.componentIDs[componentRef{page: node, method: methodName}]; ok {
 		if rawID {
 			return ids.raw
 		}
@@ -514,40 +555,47 @@ func (p *parseContext) componentID(node *PageNode, methodName string, rawID bool
 // buildComponentID computes componentID without the cache.
 func (p *parseContext) buildComponentID(node *PageNode, methodName string, rawID bool) string {
 	if node == nil {
-		return p.idFromPrefix(nil, "", methodName, rawID)
+		return p.idFromPrefix(nil, methodName, rawID)
 	}
-	return p.idFromPrefix(node.idPath, node.idCompactSuffix, methodName, rawID)
+	ids := p.ids
+	if ids == nil {
+		ids = defaultID
+	}
+	path := append(slices.Clip(node.idPath), camelToKebab(methodName))
+	id := ids(path)
+	if !rawID {
+		id = "#" + id
+	}
+	return id
 }
 
 // functionID constructs the HTML id for a standalone function component.
 // Standalone functions are shared across pages and have no tree position,
 // so they are prefixed by their (short) package name to keep ids from two
 // same-named functions in different packages distinct.
+//
+// The id is computed once per function and cached on info.
 func (p *parseContext) functionID(info *methodInfo, rawID bool) string {
-	var prefix []string
-	if info.packageName != "" {
-		prefix = []string{camelToKebab(info.packageName)}
+	info.fnIDsOnce.Do(func() {
+		var prefix []string
+		if info.packageName != "" {
+			prefix = []string{camelToKebab(info.packageName)}
+		}
+		raw := p.idFromPrefix(prefix, info.methodName, true)
+		info.fnIDs = componentIDs{raw: raw, target: "#" + raw}
+	})
+	if rawID {
+		return info.fnIDs.raw
 	}
-	return p.idFromPrefix(prefix, "", info.methodName, rawID)
+	return info.fnIDs.target
 }
 
 // idFromPrefix joins a pre-kebabed prefix path with the kebab method
-// name. When the full form exceeds maxIDLen it degrades to the last
-// prefix segment plus the method, appending compactSuffix for
-// disambiguation. An empty prefix yields the bare method name.
-func (p *parseContext) idFromPrefix(prefix []string, compactSuffix, methodName string, rawID bool) string {
-	method := camelToKebab(methodName)
-	var id string
-	switch {
-	case len(prefix) == 0:
-		id = method
-	default:
-		full := strings.Join(prefix, "-") + "-" + method
-		if len(full) <= p.maxIDLen {
-			id = full
-		} else {
-			id = prefix[len(prefix)-1] + "-" + method + compactSuffix
-		}
+// name. An empty prefix yields the bare method name.
+func (p *parseContext) idFromPrefix(prefix []string, methodName string, rawID bool) string {
+	id := camelToKebab(methodName)
+	if len(prefix) > 0 {
+		id = strings.Join(prefix, "-") + "-" + id
 	}
 	if !rawID {
 		id = "#" + id

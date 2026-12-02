@@ -335,7 +335,7 @@ func TestKeyOf_builtInTargetsInjectAsBefore(t *testing.T) {
 		ptr(TargetSelector(HTMXv4RenderTarget)): "div#tenant-page-content--k",
 	} {
 		mux := http.NewServeMux()
-		if _, err := Mount(mux, struct {
+		if _, err := mountFullPath(mux, struct {
 			tenantPage `route:"/{$} Tenant"`
 		}{}, "/", "App", WithTargetSelector(*sel), WithArgs(tenant{})); err != nil {
 			t.Fatalf("Mount: %v", err)

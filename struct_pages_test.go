@@ -1036,7 +1036,7 @@ func TestStructPages_IDFor(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	sp, err := Mount(mux, &pages{}, "/", "Test")
+	sp, err := mountFullPath(mux, &pages{}, "/", "Test")
 	if err != nil {
 		t.Fatalf("Mount failed: %v", err)
 	}
@@ -2068,7 +2068,7 @@ func TestAliasTypeMount_IDFor(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	sp, err := Mount(mux, &parentWithAlias{}, "/", "Parent")
+	sp, err := mountFullPath(mux, &parentWithAlias{}, "/", "Parent")
 	if err != nil {
 		t.Fatalf("Mount failed: %v", err)
 	}

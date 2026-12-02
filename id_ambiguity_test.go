@@ -34,7 +34,7 @@ type ambBRoot struct {
 }
 
 func TestID_CrossPageSameFieldName_Errors(t *testing.T) {
-	pc, err := parsePageTree("/", &ambBRoot{})
+	pc, err := parsePageTreeFullPath("/", &ambBRoot{})
 	if err != nil {
 		t.Fatalf("parsePageTree: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestID_CrossPageSameFieldName_Errors(t *testing.T) {
 // Cross-page (no current page set) should error with the available
 // mounts listed.
 func TestID_CrossPageDifferentKebab_Errors(t *testing.T) {
-	pc, err := parsePageTree("/", &topologyCRoot{})
+	pc, err := parsePageTreeFullPath("/", &topologyCRoot{})
 	if err != nil {
 		t.Fatalf("parsePageTree: %v", err)
 	}

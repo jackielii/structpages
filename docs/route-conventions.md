@@ -18,7 +18,7 @@ A route struct's methods say what kind of route it is. Follow one rule and the f
 | `ServeHTTP(w, r, ...)` with no error | **Protocol** | Owns the response: downloads, JSON, server-sent events, OAuth callbacks. |
 | Only child routes | **Group** | No handler of its own. Its `/{$}` child is its index page. |
 
-None of this needs a library change. It is a way of using what structpages already does, and [Guarding Fragment URLs](./fragment-guard.md) builds a navigation guard on it.
+None of this needs a library change. It is a way of using what structpages already does, and [Guarding Fragment URLs](./fragment-guard.md) builds a navigation guard on it. How to arrange these routes into features and records is in [Organising routes](./routing.md#organising-routes).
 
 ## Pages
 
@@ -245,6 +245,7 @@ Fragments have URLs, and browsers will open them: a link in a new tab, a bookmar
 
 ## See also
 
+- [Organising routes](./routing.md#organising-routes): features as groups, records as groups, one segment per tag.
 - [Guarding Fragment URLs](./fragment-guard.md): the navigation guard, landing pages, history and caching.
 - [Page Response Patterns](./supported-flows.md): the shapes in code, with the todo example.
 - [How a Request Is Rendered](./rendering.md): the target selector, Props, and which component renders.

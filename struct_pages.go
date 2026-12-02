@@ -39,7 +39,7 @@ type StructPages struct {
 	args           []any
 	requestArgs    []any
 	urlPrefix      string
-	maxIDLen       int
+	ids            idFunc
 }
 
 // ID generates a raw HTML ID for a component method (without "#" prefix).
@@ -199,20 +199,12 @@ func Mount(mux Mux, page any, route, title string, options ...Option) (*StructPa
 // to sp. Mount and Parse share it, so the tree and its ids are the same
 // whether or not routes are registered.
 func (sp *StructPages) parse(page any, route, title string) error {
-	pc, err := parsePageTree(route, page, sp.args...)
+	pc, err := parsePageTreeWith(sp.ids, route, page, sp.args...)
 	if err != nil {
 		return err
 	}
 	pc.root.Title = title
 	pc.urlPrefix = sp.urlPrefix
-	if sp.maxIDLen > 0 && sp.maxIDLen != pc.maxIDLen {
-		// Re-resolve ids against the configured budget. idPath/suffix are
-		// length-independent, so only the uniqueness check must re-run.
-		pc.maxIDLen = sp.maxIDLen
-		if err := pc.checkIDUniqueness(); err != nil {
-			return err
-		}
-	}
 	pc.buildIndexes()
 	sp.pc = pc
 	return nil
@@ -273,18 +265,49 @@ func WithURLPrefix(prefix string) func(*StructPages) {
 	}
 }
 
-// WithMaxIDLength sets the character budget for generated element ids
-// (ID/IDTarget) before they degrade from the readable full-path form
-// (every ancestor field name joined, e.g. "admin-users-user-list") to
-// the compact leaf-only form (e.g. "user-list", plus a short stable hash
-// suffix when the leaf name is not unique in the tree). The default is 40.
+// WithIDFunc sets how generated element ids (ID, IDTarget, Key,
+// KeyTarget) are built. f gets a component's id path: the page's
+// kebab-cased field names from the root, then the kebab-cased method
+// ("jobs", "job", "detail", "summary"), and returns its id.
 //
-// A larger value keeps deeper ids fully readable at the cost of length;
-// a smaller value favors shorter ids. The value only affects id
-// generation, never routing.
-func WithMaxIDLength(n int) func(*StructPages) {
+// The default is the page's field name, the first 6 hex digits of the
+// SHA-256 of the page's path joined with "/", and the method:
+// "detail-1a2b3c-summary".
+//
+// Full-path ids spell out where a component lives, "jobs-job-detail-summary",
+// and grow with the tree's depth:
+//
+//	structpages.WithIDFunc(func(path []string) string {
+//		return strings.Join(path, "-")
+//	})
+//
+// A hash of the whole path makes short opaque ids; give it a letter first:
+//
+//	structpages.WithIDFunc(func(path []string) string {
+//		sum := sha256.Sum256([]byte(strings.Join(path, "/")))
+//		return "c" + hex.EncodeToString(sum[:4])
+//	})
+//
+// Every form is stable as long as f depends on the path alone: an id
+// changes only when its own page is renamed or moved. Uniqueness is up to
+// f: joined paths can collide where the default doesn't (page Users'
+// ListRow and its child List's Row both give "users-list-row"), and
+// Mount reports it.
+//
+// Mount calls f once per page component and checks and caches the
+// result. ID on a page method that isn't a component calls f when it is
+// asked, possibly from concurrent requests, and that id isn't checked.
+// f applies to page methods only; standalone function components keep
+// their package-prefixed ids. Ids only name elements, never routes.
+//
+// f must return the same id for the same path, starting with a letter
+// (so "#"+id is a CSS selector), made of letters, digits, '-' and '_',
+// not ending with '-' and without "--" (Key's separator). Mount reports
+// an id that isn't, and ids that collide. If given more than once, the
+// last one wins.
+func WithIDFunc(f func(path []string) string) func(*StructPages) {
 	return func(r *StructPages) {
-		r.maxIDLen = n
+		r.ids = f
 	}
 }
 

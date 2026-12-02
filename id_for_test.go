@@ -111,7 +111,7 @@ func TestIDTarget(t *testing.T) {
 		test testPageWithMethods `route:"/ Test"`
 	}
 
-	pc, err := parsePageTree("/", &testPages{})
+	pc, err := parsePageTreeFullPath("/", &testPages{})
 	if err != nil {
 		t.Fatalf("parsePageTree failed: %v", err)
 	}
@@ -170,7 +170,7 @@ func TestID(t *testing.T) {
 		test testPageWithMethods `route:"/ Test"`
 	}
 
-	pc, err := parsePageTree("/", &testPages{})
+	pc, err := parsePageTreeFullPath("/", &testPages{})
 	if err != nil {
 		t.Fatalf("parsePageTree failed: %v", err)
 	}
@@ -342,7 +342,7 @@ func TestIDFor_RealWorldExamples(t *testing.T) {
 		adminManagement AdminManagementViewTest `route:"/admin Admin"`
 	}
 
-	pc, err := parsePageTree("/", &testPages{})
+	pc, err := parsePageTreeFullPath("/", &testPages{})
 	if err != nil {
 		t.Fatalf("parsePageTree failed: %v", err)
 	}
@@ -406,7 +406,7 @@ func TestIDFor_withRef(t *testing.T) {
 		adminManagement AdminManagementViewTest `route:"/admin Admin"`
 	}
 
-	pc, err := parsePageTree("/", &testPages{})
+	pc, err := parsePageTreeFullPath("/", &testPages{})
 	if err != nil {
 		t.Fatalf("parsePageTree failed: %v", err)
 	}
@@ -511,7 +511,7 @@ func TestStringVsRef(t *testing.T) {
 		teamManagement TeamManagementViewTest `route:"/team Team"`
 	}
 
-	pc, err := parsePageTree("/", &testPages{})
+	pc, err := parsePageTreeFullPath("/", &testPages{})
 	if err != nil {
 		t.Fatalf("parsePageTree failed: %v", err)
 	}
@@ -803,7 +803,7 @@ func TestIDFor_InstanceMethod(t *testing.T) {
 		test testPageWithMethods `route:"/ Test"`
 	}
 
-	pc, err := parsePageTree("/", &testPages{})
+	pc, err := parsePageTreeFullPath("/", &testPages{})
 	if err != nil {
 		t.Fatalf("parsePageTree failed: %v", err)
 	}
@@ -885,7 +885,7 @@ func TestIDFor_InstanceMethodVsMethodExpression(t *testing.T) {
 		team TeamManagementViewTest `route:"/team Team"`
 	}
 
-	pc, err := parsePageTree("/", &testPages{})
+	pc, err := parsePageTreeFullPath("/", &testPages{})
 	if err != nil {
 		t.Fatalf("parsePageTree failed: %v", err)
 	}
@@ -1001,7 +1001,7 @@ func TestID_ErrorPaths(t *testing.T) {
 
 // Test componentID with a nil node (standalone function)
 func TestComponentID_StandaloneFunction(t *testing.T) {
-	pc := &parseContext{maxIDLen: defaultMaxIDLen}
+	pc := &parseContext{}
 
 	// Raw ID for standalone function (no page prefix)
 	id := pc.componentID(nil, "UserStatsWidget", true)

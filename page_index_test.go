@@ -1,6 +1,7 @@
 package structpages
 
 import (
+	"context"
 	"net/http"
 	"reflect"
 	"slices"
@@ -12,13 +13,13 @@ import (
 // whole trees.
 
 // TestComponentIDCache_matchesBuild pins that cached component ids equal
-// freshly built ones, raw and as selectors, with the default and a
-// configured id length.
+// freshly built ones, raw and as selectors, with full-path and hashed
+// ids.
 func TestComponentIDCache_matchesBuild(t *testing.T) {
-	for _, maxLen := range []int{0, 8} {
+	for _, hashed := range []bool{false, true} {
 		var opts []Option
-		if maxLen > 0 {
-			opts = append(opts, WithMaxIDLength(maxLen))
+		if !hashed {
+			opts = append(opts, WithIDFunc(fullPathID))
 		}
 		sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", opts...)
 		if err != nil {
@@ -31,33 +32,14 @@ func TestComponentIDCache_matchesBuild(t *testing.T) {
 				n++
 				for _, raw := range []bool{true, false} {
 					if got, want := pc.componentID(pn, name, raw), pc.buildComponentID(pn, name, raw); got != want {
-						t.Errorf("maxLen %d: componentID(%s, %s, %v) = %q, want %q",
-							maxLen, pn.FullRoute(), name, raw, got, want)
+						t.Errorf("hashed %v: componentID(%s, %s, %v) = %q, want %q",
+							hashed, pn.FullRoute(), name, raw, got, want)
 					}
 				}
 			}
 		}
 		if n == 0 {
 			t.Fatal("tree has no components")
-		}
-	}
-}
-
-// TestComponentIDCache_staleLength pins that a cache built for one id
-// length is not used after maxIDLen changes, as on a hand-built
-// parseContext.
-func TestComponentIDCache_staleLength(t *testing.T) {
-	pc, err := parsePageTree("/", &degRoot{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	pc.buildIndexes()
-	pc.maxIDLen = 8
-	for pn := range pc.root.All() {
-		for name := range pn.Components {
-			if got, want := pc.componentID(pn, name, true), pc.buildComponentID(pn, name, true); got != want {
-				t.Errorf("componentID(%s, %s) = %q, want %q", pn.FullRoute(), name, got, want)
-			}
 		}
 	}
 }
@@ -153,5 +135,32 @@ func TestEscapeKey_unescapedKeyIsReturnedAsIs(t *testing.T) {
 		if got := escapeKey(key); got == key {
 			t.Errorf("escapeKey(%q) left it unescaped", key)
 		}
+	}
+}
+
+// TestFunctionIDCache pins that a standalone function's ids are cached
+// after the first call: correct in both forms, the same strings every
+// time, and free of allocations.
+func TestFunctionIDCache(t *testing.T) {
+	sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := sp.PageContext(context.Background())
+	const want = "structpages-another-standalone-widget"
+	for range 2 {
+		if got, idErr := ID(ctx, AnotherStandaloneWidget); idErr != nil || got != want {
+			t.Fatalf("ID = %q, %v; want %q", got, idErr, want)
+		}
+		if got, idErr := IDTarget(ctx, AnotherStandaloneWidget); idErr != nil || got != "#"+want {
+			t.Fatalf("IDTarget = %q, %v; want %q", got, idErr, "#"+want)
+		}
+	}
+	allocs := testing.AllocsPerRun(100, func() {
+		_, _ = ID(ctx, AnotherStandaloneWidget)
+		_, _ = IDTarget(ctx, AnotherStandaloneWidget)
+	})
+	if allocs != 0 {
+		t.Errorf("cached function ids allocate %v times per ID+IDTarget, want 0", allocs)
 	}
 }
