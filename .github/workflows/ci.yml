@@ -12,7 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go-version: ["1.24", "1.25", "1.26", "1.27.0-rc.1"]
+        # "stable" is the latest Go release, so a new one is tested as soon as it ships.
+        go-version: ["1.24", "1.25", "1.26", "1.27", "stable"]
 
     steps:
       - uses: actions/checkout@v4
