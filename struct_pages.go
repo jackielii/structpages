@@ -272,13 +272,25 @@ func WithURLPrefix(prefix string) func(*StructPages) {
 //
 // The default is the page's field name, the first 6 hex digits of the
 // SHA-256 of the page's path joined with "/", and the method:
-// "detail-1a2b3c-summary". WithFullPathIDs joins the path instead. A
-// hash of the whole path makes opaque ids; give it a letter first:
+// "detail-1a2b3c-summary".
+//
+// Full-path ids spell out where a component lives, "jobs-job-detail-summary",
+// and grow with the tree's depth:
+//
+//	structpages.WithIDFunc(func(path []string) string {
+//		return strings.Join(path, "-")
+//	})
+//
+// A hash of the whole path makes short opaque ids; give it a letter first:
 //
 //	structpages.WithIDFunc(func(path []string) string {
 //		sum := sha256.Sum256([]byte(strings.Join(path, "/")))
 //		return "c" + hex.EncodeToString(sum[:4])
 //	})
+//
+// Every form is stable as long as f depends on the path alone: an id
+// changes only when its own page is renamed or moved. Ids only name
+// elements, never routes.
 //
 // f must return the same id for the same path, starting with a letter
 // (so "#"+id is a CSS selector), made of letters, digits, '-' and '_',
@@ -289,19 +301,6 @@ func WithIDFunc(f func(path []string) string) func(*StructPages) {
 	return func(r *StructPages) {
 		r.ids = f
 	}
-}
-
-// WithFullPathIDs makes element ids the component's full id path joined
-// by '-': WithIDFunc with strings.Join, so an id is
-// "jobs-job-detail-summary" instead of the default
-// "detail-1a2b3c-summary".
-//
-// Both forms are unique and stable: an id changes only when its own page
-// is renamed or moved, never because of other pages. Full-path ids say
-// where a component lives and grow with the tree's depth. Ids only name
-// elements, never routes.
-func WithFullPathIDs() func(*StructPages) {
-	return WithIDFunc(fullPathID)
 }
 
 // WithTargetSelector sets the TargetSelector that reads what each request

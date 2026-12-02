@@ -24,8 +24,9 @@ Releases before v0.11.1 are described in the [GitHub releases](https://github.co
 - Delete `WithMaxIDLength(n)` from `Mount` and `Parse` calls.
 - Every generated id changes. Code that builds ids with `ID`/`IDTarget`/`Key`/`KeyTarget` (or the gsx
   `id`/`target`/`key`/`keytarget` filters) needs nothing. Anything that hard-codes an id (tests, CSS,
-  JavaScript, a literal `HX-Target`) must be updated: generate it instead, or pass `WithFullPathIDs()`
-  to get ids you can write by hand from the struct tree.
+  JavaScript, a literal `HX-Target`) must be updated: generate it instead, or get ids you can write by hand from
+  the struct tree with the full-path recipe:
+  `WithIDFunc(func(path []string) string { return strings.Join(path, "-") })`.
 
 ### Added
 
@@ -34,8 +35,7 @@ Releases before v0.11.1 are described in the [GitHub releases](https://github.co
   `Mount` rejects an id that doesn't start with a letter (`#`+id must be a CSS selector), isn't
   letters, digits, `-` and `_`, ends with `-` or holds `--` (the `Key` separator), and ids that
   collide.
-- `WithFullPathIDs()`: `WithIDFunc` with the path joined by `-`, so ids spell out the field-name path
-  and the method, `admin-users-user-list`, however long.
+  The docs give recipes for full-path ids (`admin-users-user-list`) and hash-only ids.
 
 ### Performance
 

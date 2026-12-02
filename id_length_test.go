@@ -45,9 +45,9 @@ type deepTemplates struct {
 	Item degComp `route:"/{templateID} Template"`
 }
 
-// TestWithFullPathIDs pins full-path ids: the whole field-name path and
+// TestFullPathIDs pins the full-path recipe: the whole field-name path and
 // the method, however long.
-func TestWithFullPathIDs(t *testing.T) {
+func TestFullPathIDs(t *testing.T) {
 	for _, tc := range []struct {
 		root any
 		expr any
@@ -60,7 +60,7 @@ func TestWithFullPathIDs(t *testing.T) {
 		{&degRoot{}, []any{degAlpha{}, degComp.Box}, "alpha-item-box"},
 		{&degRoot{}, []any{degBeta{}, degComp.Box}, "beta-item-box"},
 	} {
-		sp, err := Mount(http.NewServeMux(), tc.root, "/", "App", WithFullPathIDs())
+		sp, err := Mount(http.NewServeMux(), tc.root, "/", "App", WithIDFunc(fullPathID))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -198,9 +198,8 @@ func TestWithIDFunc(t *testing.T) {
 		}
 	}
 
-	// The last option wins: WithFullPathIDs is WithIDFunc with the path
-	// joined.
-	last, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithIDFunc(initials), WithFullPathIDs())
+	// The last option wins.
+	last, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithIDFunc(initials), WithIDFunc(fullPathID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,6 +218,12 @@ func containsPath(paths [][]string, want ...string) bool {
 	return false
 }
 
+// fullPathID joins the whole id path: the full-path recipe in WithIDFunc's
+// docs, "jobs-job-detail-summary".
+func fullPathID(path []string) string {
+	return strings.Join(path, "-")
+}
+
 // parsePageTreeFullPath and mountFullPath build trees with full-path ids,
 // for tests about which page and method an id resolves to: the path in
 // the expected id says it.
@@ -227,5 +232,5 @@ func parsePageTreeFullPath(route string, page any, args ...any) (*parseContext, 
 }
 
 func mountFullPath(mux Mux, page any, route, title string, options ...Option) (*StructPages, error) {
-	return Mount(mux, page, route, title, append(options, WithFullPathIDs())...)
+	return Mount(mux, page, route, title, append(options, WithIDFunc(fullPathID))...)
 }

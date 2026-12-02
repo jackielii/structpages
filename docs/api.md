@@ -125,7 +125,15 @@ structpages.WithIDFunc(func(path []string) string { return myID(path) })
 
 Build generated element ids yourself. The function gets the component's id path, the page's kebab-cased field names from the root and then the kebab-cased method (`["admin", "users", "user-list"]`), and returns the whole id. The default is the page's field name, the first 6 hex digits of the SHA-256 of the page's path joined with `/`, and the method: `users-6abed2-user-list`.
 
-An opaque, hash-only id works too; start it with a letter:
+**Full-path ids** spell out where a component lives, `admin-users-user-list`, and grow with the tree's depth. They're ids you can write by hand from the struct tree:
+
+```go
+structpages.WithIDFunc(func(path []string) string {
+    return strings.Join(path, "-")
+})
+```
+
+**Hash-only ids** are short and opaque. Start them with a letter:
 
 ```go
 structpages.WithIDFunc(func(path []string) string {
@@ -134,15 +142,7 @@ structpages.WithIDFunc(func(path []string) string {
 })
 ```
 
-The id must be the same for the same path, start with a letter (so `#`+id is a CSS selector for `IDTarget` and `hx-target`), and use letters, digits, `-` and `_`, without a trailing `-` or `--` (the `Key` separator). `Mount` reports an id that breaks these rules and ids that collide. Given more than once, the last one wins.
-
-### WithFullPathIDs
-
-```go
-structpages.WithFullPathIDs()
-```
-
-`WithIDFunc` with the path joined by `-`, so a component's id is `admin-users-user-list` instead of the default `users-6abed2-user-list`. Both forms are unique and stable: an id changes only when its own page is renamed or moved. Full-path ids say where a component lives and grow with the tree's depth. Affects id generation only, never routing.
+The id must be the same for the same path, start with a letter (so `#`+id is a CSS selector for `IDTarget` and `hx-target`), and use letters, digits, `-` and `_`, without a trailing `-` or `--` (the `Key` separator). `Mount` reports an id that breaks these rules and ids that collide. Given more than once, the last one wins. Every form is stable as long as the function depends on the path alone: an id changes only when its own page is renamed or moved. Affects id generation only, never routing.
 
 ### WithURLPrefix
 

@@ -212,7 +212,7 @@ component (p index) Content(props IndexProps) {
 }
 ```
 
-`ID(ctx, index.TodoList)` returns the page's field name, a hash of the page's path and the method: `"index-1bc04b-todo-list"` for a top-level page, `"users-6abed2-todo-list"` when nested under `admin`; `IDTarget` prepends `#`. With `WithFullPathIDs` the path itself names the page: `"admin-users-todo-list"`. Plain strings pass through both functions unchanged — `"body" |> target` is `"body"`, not `"#body"`. The full id scheme, multi-mount disambiguation, and the swap loop are covered in [HTMX Integration](./htmx.md).
+`ID(ctx, index.TodoList)` returns the page's field name, a hash of the page's path and the method: `"index-1bc04b-todo-list"` for a top-level page, `"users-6abed2-todo-list"` when nested under `admin`; `IDTarget` prepends `#`. With `WithIDFunc` and the full-path recipe the path itself names the page: `"admin-users-todo-list"`. Plain strings pass through both functions unchanged — `"body" |> target` is `"body"`, not `"#body"`. The full id scheme, multi-mount disambiguation, and the swap loop are covered in [HTMX Integration](./htmx.md).
 
 ## Active navigation
 

@@ -143,8 +143,7 @@ func componentByID(id string, pn *PageNode, pc *parseContext) string {
 //
 // Pass 0 is the true inverse of ID()/IDTarget(): it reproduces the id the
 // page actually emitted, whatever WithIDFunc built: the default
-// "<leaf>-<hash>-<method>", the full path with WithFullPathIDs, or a bare
-// hash. The field-name
+// "<leaf>-<hash>-<method>", the full path, or a bare hash. The field-name
 // heuristic in passes 1–3 reconstructs ids from pn.Name alone, so it can't
 // regenerate a parent path or a hash; without pass 0 such an id would be
 // unroutable and the request would silently fall back to rendering Page

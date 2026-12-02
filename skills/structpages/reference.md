@@ -14,7 +14,7 @@ func Parse(page any, route, title string, options ...Option) (*StructPages, erro
 `http.DefaultServeMux`). `route` is the base path (usually `"/"`), `title` the root page title.
 
 `Parse` builds the same tree without registering anything; use it in tests and tooling. It applies
-`WithArgs`, `WithURLPrefix`, `WithTargetSelector`, `WithIDFunc` and `WithFullPathIDs`, so its ids match `Mount`'s;
+`WithArgs`, `WithURLPrefix`, `WithTargetSelector` and `WithIDFunc`, so its ids match `Mount`'s;
 middleware and error-handler options are inert. Unlike `Mount`, it doesn't resolve request args or check
 `Props`, `ServeHTTP` and component parameters for ambiguous dependencies.
 
@@ -144,8 +144,8 @@ Input forms:
 `IDTarget` prefixes `#` to every resolved id.
 
 **Format.** The page's field name, a 6-hex hash of its field-name path from the root (root excluded), and
-the method, kebab-cased: `users-6abed2-user-list` for `admin.users`. With `WithFullPathIDs` it is the path
-and method joined: `admin-users-user-list`. `WithIDFunc` takes any function from that path to the id. Either
+the method, kebab-cased: `users-6abed2-user-list` for `admin.users`. `WithIDFunc` takes any function from that
+path and method to the id: `strings.Join(path, "-")` gives `admin-users-user-list`. Either
 way an id only changes when that node is renamed or moved. Kebab conversion: `HTMLParser` → `html-parser`; underscores and hyphens separate words
 too (`Row_Edit` → `row-edit`), so a name never kebab-cases to `--` or a leading or trailing `-`; letters of any script
 are lowercased.
@@ -180,7 +180,6 @@ instance before loading it.
 | `WithTargetSelector(TargetSelector)` | Reads what each request wants into a `RenderTarget`. **No default**: without it every request wants `Page`. htmx apps pass `HTMXRenderTarget` (htmx 1/2) or `HTMXv4RenderTarget` (htmx 4). |
 | `WithURLPrefix(prefix string)` | Prefix added to generated URLs when served behind `StripPrefix` or a proxy. Routing unchanged. |
 | `WithIDFunc(func(path []string) string)` | Builds ids from the field-name path plus method (`[admin users user-list]`); a bare hash works. Starts with a letter; letters, digits, `-`, `_`; no `--`. Last one wins. |
-| `WithFullPathIDs()` | `WithIDFunc` with the path joined: `admin-users-user-list` instead of `users-6abed2-user-list`. Ids only, never routes. |
 | `WithWarnEmptyRoute(func(*PageNode))` | Called for pages with no handler and no children (skipped). `nil` prints a default warning; a no-op func silences it. |
 
 ## Page methods

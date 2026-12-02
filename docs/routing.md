@@ -149,7 +149,7 @@ func (Job) Middlewares() []structpages.MiddlewareFunc {
 
 **What nesting changes:**
 
-- Element ids name the page by its field name and a hash of its field-name path, so they stay short however deep the page sits: `detail-6de969-summary`. With [`WithFullPathIDs`](./api.md#withfullpathids) the path itself names the page, `jobs-job-detail-summary`, and ids grow with depth.
+- Element ids name the page by its field name and a hash of its field-name path, so they stay short however deep the page sits: `detail-6de969-summary`. With the [full-path recipe](./api.md#withidfunc) for `WithIDFunc` the path itself names the page, `jobs-job-detail-summary`, and ids grow with depth.
 - `URLFor` with a page type doesn't care how deep the page is. A `Ref` is a dotted path, `Ref("Jobs.Job.Cancel")`, which may start at any uniquely named level: `Ref("Job.Cancel")`.
 - `URLFor` on a group gives its index's URL, with the trailing slash.
 

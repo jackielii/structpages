@@ -460,12 +460,6 @@ func defaultID(path []string) string {
 	return page[len(page)-1] + "-" + pathHash(page) + "-" + method
 }
 
-// fullPathID is the id WithFullPathIDs uses: the whole path joined,
-// "jobs-job-detail-summary".
-func fullPathID(path []string) string {
-	return strings.Join(path, "-")
-}
-
 // validID reports why id can't be an element id structpages generates, or
 // "" when it can: it must start with a letter, so "#"+id is a CSS
 // selector, be of letters, digits, '-' and '_', and neither end with '-'
@@ -533,8 +527,7 @@ func (p *parseContext) checkIDUniqueness() error {
 
 // componentID constructs the HTML id string for a method on node: the
 // node's field name, a hash of its field-name path and the kebab-cased
-// method ("detail-1a2b3c-summary"); WithIDFunc sets another, such as the
-// WithFullPathIDs path ("jobs-job-detail-summary").
+// method ("detail-1a2b3c-summary"), or what WithIDFunc's function builds.
 // A nil node yields the bare method name.
 func (p *parseContext) componentID(node *PageNode, methodName string, rawID bool) string {
 	p.buildComponentIndex()

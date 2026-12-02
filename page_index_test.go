@@ -19,7 +19,7 @@ func TestComponentIDCache_matchesBuild(t *testing.T) {
 	for _, hashed := range []bool{false, true} {
 		var opts []Option
 		if !hashed {
-			opts = append(opts, WithFullPathIDs())
+			opts = append(opts, WithIDFunc(fullPathID))
 		}
 		sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", opts...)
 		if err != nil {

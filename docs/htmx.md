@@ -66,7 +66,7 @@ Because all three sites derive from the same method reference, renaming the meth
 - the same component on a page mounted at `admin.users` → `"users-6abed2-todo-list"`
 - `IDTarget` prepends `#`
 
-Hashing the ancestor path guarantees two different mounts of the same struct never collide, and an id changes only when its own page is renamed or moved, never because of other pages. Ids stay short however deep the tree. `WithFullPathIDs` joins the path and method instead, `"admin-users-todo-list"`: equally unique and stable, longer, and it says where the component lives. `WithIDFunc` takes any function from that path to the id, a bare hash included.
+Hashing the ancestor path guarantees two different mounts of the same struct never collide, and an id changes only when its own page is renamed or moved, never because of other pages. Ids stay short however deep the tree. [`WithIDFunc`](./api.md#withidfunc) builds ids from that path and the method any other way: joined, `"admin-users-todo-list"`, which is equally unique and stable, longer, and says where the component lives; or a bare hash.
 
 **Components** (standalone `component` declarations) are prefixed by their package name: `ID(ctx, UserWidget)` → `"<package>-user-widget"`. Plain strings pass through unchanged — `"body" |> target` is `"body"`, not `"#body"` (literal CSS selectors are legitimate; literal URL paths are not).
 
