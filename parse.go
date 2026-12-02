@@ -21,19 +21,18 @@ type parseContext struct {
 	// does NOT affect route registration — that is controlled by Mount's
 	// route argument.
 	urlPrefix string
-	// hashIDs selects hashed element ids (WithHashedIDs): leaf, method
-	// and a hash of the path, instead of the full field-name path.
-	hashIDs bool
+	// idOptions are the element-id options: WithFullPathIDs, WithIDHash.
+	idOptions
 
 	// componentIndex maps every component's generated id to its page and
-	// method. Mount and Parse build it once hashIDs is final.
+	// method. Mount and Parse build it once the id options are set.
 	componentIndexOnce sync.Once
 	componentIndex     map[string]componentRef
 	// componentIDs caches each component's generated id, built with
-	// componentIndex; componentIDsHashed is the hashIDs they were built
-	// for.
-	componentIDs       map[componentRef]componentIDs
-	componentIDsHashed bool
+	// componentIndex; componentIDsFullPath is the fullPath they were
+	// built for.
+	componentIDs         map[componentRef]componentIDs
+	componentIDsFullPath bool
 
 	// pages indexes the page tree for URLFor and ID lookups. The tree is
 	// fixed after parse and lookups run per link, so Mount and Parse build
@@ -143,12 +142,12 @@ func (p *parseContext) componentOwner(id string) (componentRef, bool) {
 }
 
 // buildComponentIndex maps every component's generated id to its page
-// and method and back, once; hashIDs must be final by then.
+// and method and back, once; the id options must be set by then.
 func (p *parseContext) buildComponentIndex() {
 	p.componentIndexOnce.Do(func() {
 		p.componentIndex = make(map[string]componentRef)
 		p.componentIDs = make(map[componentRef]componentIDs)
-		p.componentIDsHashed = p.hashIDs
+		p.componentIDsFullPath = p.fullPath
 		if p.root == nil {
 			return
 		}
@@ -170,10 +169,27 @@ func (p *parseContext) buildIndexes() {
 	p.buildComponentIndex()
 }
 
+// idOptions configure element ids.
+type idOptions struct {
+	// fullPath selects full-path ids (WithFullPathIDs) instead of the
+	// default page, method and hash.
+	fullPath bool
+	// idHash computes a hashed id's suffix from the page's id path
+	// (WithIDHash); nil means pathHash.
+	idHash func(path []string) string
+}
+
 func parsePageTree(route string, page any, args ...any) (*parseContext, error) {
+	return parsePageTreeWith(idOptions{}, route, page, args...)
+}
+
+// parsePageTreeWith parses page's tree with the given id options, which
+// the id uniqueness check needs.
+func parsePageTreeWith(ids idOptions, route string, page any, args ...any) (*parseContext, error) {
 	pc := &parseContext{
 		args:         make(map[reflect.Type]reflect.Value),
 		segmentCache: make(map[string][]segment),
+		idOptions:    ids,
 	}
 	for _, v := range args {
 		if err := pc.args.addArg(v); err != nil {

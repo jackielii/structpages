@@ -34,7 +34,7 @@ type ambBRoot struct {
 }
 
 func TestID_CrossPageSameFieldName_Errors(t *testing.T) {
-	pc, err := parsePageTree("/", &ambBRoot{})
+	pc, err := parsePageTreeFullPath("/", &ambBRoot{})
 	if err != nil {
 		t.Fatalf("parsePageTree: %v", err)
 	}

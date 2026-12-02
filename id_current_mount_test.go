@@ -22,7 +22,7 @@ type topologyCRoot struct {
 }
 
 func TestID_SelfRenderUsesCurrentPage(t *testing.T) {
-	pc, err := parsePageTree("/", &topologyCRoot{})
+	pc, err := parsePageTreeFullPath("/", &topologyCRoot{})
 	if err != nil {
 		t.Fatalf("parsePageTree: %v", err)
 	}

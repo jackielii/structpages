@@ -25,7 +25,7 @@ type covRoot struct {
 // TestID_BoundMethodValue covers the isBound resolution path (name-based
 // page lookup) for both the global lookup and the current-page match.
 func TestID_BoundMethodValue(t *testing.T) {
-	pc, err := parsePageTree("/", &covRoot{})
+	pc, err := parsePageTreeFullPath("/", &covRoot{})
 	if err != nil {
 		t.Fatalf("parsePageTree: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestID_ChainEdgeErrors(t *testing.T) {
 // method value matches both mounts, and errors with both distinct ids
 // listed, as the method expression does.
 func TestID_BoundMethodAmbiguous(t *testing.T) {
-	pc, err := parsePageTree("/", &ambBRoot{})
+	pc, err := parsePageTreeFullPath("/", &ambBRoot{})
 	if err != nil {
 		t.Fatalf("parsePageTree: %v", err)
 	}
@@ -123,7 +123,7 @@ func TestID_BoundMethodAmbiguous(t *testing.T) {
 // current mount wins — mirroring bare-method-expression self-render. degRoot
 // (degComp mounted under Alpha and Beta) is defined in id_length_test.go.
 func TestID_ChainSelfRenderOverride(t *testing.T) {
-	pc, err := parsePageTree("/", &degRoot{})
+	pc, err := parsePageTreeFullPath("/", &degRoot{})
 	if err != nil {
 		t.Fatalf("parsePageTree: %v", err)
 	}

@@ -17,8 +17,8 @@ import (
 func TestComponentIDCache_matchesBuild(t *testing.T) {
 	for _, hashed := range []bool{false, true} {
 		var opts []Option
-		if hashed {
-			opts = append(opts, WithHashedIDs())
+		if !hashed {
+			opts = append(opts, WithFullPathIDs())
 		}
 		sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", opts...)
 		if err != nil {
@@ -52,7 +52,7 @@ func TestComponentIDCache_staleForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	pc.buildIndexes()
-	pc.hashIDs = true
+	pc.fullPath = true
 	for pn := range pc.root.All() {
 		for name := range pn.Components {
 			if got, want := pc.componentID(pn, name, true), pc.buildComponentID(pn, name, true); got != want {

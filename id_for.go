@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // ID generates a raw HTML ID for a component method (without "#" prefix).
@@ -445,9 +447,39 @@ func idPathFor(node *PageNode) []string {
 	return segs
 }
 
+// hashSuffix returns a hashed id's suffix for path: WithIDHash's
+// function, given a copy of path, or else pathHash.
+func (p *parseContext) hashSuffix(path []string) string {
+	if p.idHash != nil {
+		return p.idHash(slices.Clone(path))
+	}
+	return pathHash(path)
+}
+
+// validIDSuffix reports why s can't end a hashed id, or "" when it can:
+// it must be non-empty, of letters, digits, '-' and '_', and neither
+// start nor end with '-' nor hold "--", which Key uses as its separator.
+func validIDSuffix(s string) string {
+	switch {
+	case s == "":
+		return "is empty"
+	case strings.HasPrefix(s, "-") || strings.HasSuffix(s, "-"):
+		return "starts or ends with '-'"
+	case strings.Contains(s, keySep):
+		return "contains " + strconv.Quote(keySep) + ", Key's separator"
+	}
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; !keyByte(c) && c != '_' {
+			r, _ := utf8.DecodeRuneInString(s[i:])
+			return "contains " + strconv.QuoteRune(r) + "; use letters, digits, '-' and '_'"
+		}
+	}
+	return ""
+}
+
 // pathHash returns the first 6 hex characters (24 bits) of the SHA-256
 // of a node's id path: what tells apart two hashed ids with the same leaf
-// and method (WithHashedIDs). It depends on the node's own path alone,
+// and method. It depends on the node's own path alone,
 // so it doesn't change when other pages are added or removed.
 func pathHash(path []string) string {
 	sum := sha256.Sum256([]byte(strings.Join(path, "/")))
@@ -463,6 +495,11 @@ func (p *parseContext) checkIDUniqueness() error {
 	type owner struct{ route, method string }
 	seen := make(map[string]owner)
 	for node := range p.root.All() {
+		if !p.fullPath && len(node.Components) > 0 {
+			if why := validIDSuffix(p.hashSuffix(node.idPath)); why != "" {
+				return fmt.Errorf("WithIDHash: the hash of %s %s", node.FullRoute(), why)
+			}
+		}
 		for method := range node.Components {
 			id := p.buildComponentID(node, method, true)
 			cur := owner{route: node.FullRoute(), method: method}
@@ -479,14 +516,14 @@ func (p *parseContext) checkIDUniqueness() error {
 }
 
 // componentID constructs the HTML id string for a method on node: the
-// node's field-name path and the method, kebab-cased and joined with
-// hyphens ("jobs-job-detail-summary"), or with WithHashedIDs the leaf,
-// the method and a hash of the path ("detail-summary-1a2b3c"). A nil
-// node yields the bare method name.
+// node's field name, the method and a hash of its field-name path
+// ("detail-summary-1a2b3c"), or with WithFullPathIDs the path and the
+// method, kebab-cased and joined with hyphens ("jobs-job-detail-summary").
+// A nil node yields the bare method name.
 func (p *parseContext) componentID(node *PageNode, methodName string, rawID bool) string {
 	p.buildComponentIndex()
 	if ids, ok := p.componentIDs[componentRef{page: node, method: methodName}]; ok &&
-		p.componentIDsHashed == p.hashIDs {
+		p.componentIDsFullPath == p.fullPath {
 		if rawID {
 			return ids.raw
 		}
@@ -500,9 +537,9 @@ func (p *parseContext) buildComponentID(node *PageNode, methodName string, rawID
 	if node == nil {
 		return p.idFromPrefix(nil, methodName, rawID)
 	}
-	if p.hashIDs {
+	if !p.fullPath {
 		leaf := node.idPath[len(node.idPath)-1]
-		id := leaf + "-" + camelToKebab(methodName) + "-" + pathHash(node.idPath)
+		id := leaf + "-" + camelToKebab(methodName) + "-" + p.hashSuffix(node.idPath)
 		if !rawID {
 			id = "#" + id
 		}

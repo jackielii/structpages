@@ -45,7 +45,7 @@ type sectionRoots struct {
 // on a type mounted under three section roots resolves to the current
 // request's mount — each section yielding its own distinct id.
 func TestID_SectionRoots_MethodExprSelfRenders(t *testing.T) {
-	pc, err := parsePageTree("/", &sectionRoots{})
+	pc, err := parsePageTreeFullPath("/", &sectionRoots{})
 	if err != nil {
 		t.Fatalf("parsePageTree: %v", err)
 	}

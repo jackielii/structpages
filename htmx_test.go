@@ -251,8 +251,8 @@ func TestMatchComponentByTarget(t *testing.T) {
 // Authed > Admins > Admin > {Permissions,Roles} > Detail. The field-name
 // heuristic (passes 1-3 of matchComponentByTarget) reconstructs only
 // "detail-detail", but ID() emits the full path
-// ("authed-admins-admin-permissions-detail-detail") or, with
-// WithHashedIDs, "detail-detail-<hash>". Before pass 0 such ids were
+// ("authed-admins-admin-permissions-detail-detail", WithFullPathIDs) or,
+// by default, "detail-detail-<hash>". Before pass 0 such ids were
 // unroutable and the page fell back to rendering Page (the full layout)
 // into the drawer.
 
@@ -303,7 +303,7 @@ func TestMatchComponentByTarget_DeepAndHashedIDs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("parsePageTree: %v", err)
 		}
-		pc.hashIDs = hashed
+		pc.fullPath = !hashed
 		node := nodeByRoute(pc, "/admin/permissions/{permID}")
 		if node == nil {
 			t.Fatal("permissions detail node not found")
@@ -336,7 +336,7 @@ func TestMatchComponentByTarget_DeepAndHashedIDs(t *testing.T) {
 // mount, an HTMX request whose HX-Target is the page's own detail id, full
 // path or hashed, must render the Detail component — not fall back to Page.
 func TestHTMXv4RenderTarget_DeepAndHashedIDs(t *testing.T) {
-	for _, opts := range [][]Option{nil, {WithHashedIDs()}} {
+	for _, opts := range [][]Option{nil, {WithFullPathIDs()}} {
 		mux := http.NewServeMux()
 		sp, err := Mount(mux, &hxDeepRoot{}, "/", "App",
 			append([]Option{WithTargetSelector(HTMXv4RenderTarget)}, opts...)...)

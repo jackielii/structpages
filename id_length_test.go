@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -21,7 +22,7 @@ type degBeta struct {
 }
 
 // Two mounts of the same component under different parents share the leaf
-// name "Item", so hashed ids tell them apart by the hash of their path.
+// name "Item", so ids tell them apart by the hash of their path.
 type degRoot struct {
 	Alpha degAlpha `route:"/alpha Alpha"`
 	Beta  degBeta  `route:"/beta Beta"`
@@ -44,19 +45,22 @@ type deepTemplates struct {
 	Item degComp `route:"/{templateID} Template"`
 }
 
-// TestID_FullPath pins the default: an id is the whole field-name path
-// and the method, however long.
-func TestID_FullPath(t *testing.T) {
+// TestWithFullPathIDs pins full-path ids: the whole field-name path and
+// the method, however long.
+func TestWithFullPathIDs(t *testing.T) {
 	for _, tc := range []struct {
 		root any
 		expr any
 		want string
 	}{
-		{&deepRoot{}, []any{deepTemplates{}, degComp.Box}, "organisations-organisation-engineering-report-templates-item-box"},
+		{
+			&deepRoot{}, []any{deepTemplates{}, degComp.Box},
+			"organisations-organisation-engineering-report-templates-item-box",
+		},
 		{&degRoot{}, []any{degAlpha{}, degComp.Box}, "alpha-item-box"},
 		{&degRoot{}, []any{degBeta{}, degComp.Box}, "beta-item-box"},
 	} {
-		sp, err := Mount(http.NewServeMux(), tc.root, "/", "App")
+		sp, err := Mount(http.NewServeMux(), tc.root, "/", "App", WithFullPathIDs())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,12 +74,12 @@ func TestID_FullPath(t *testing.T) {
 	}
 }
 
-// TestWithHashedIDs pins the hashed form: leaf, method and a 6-hex hash of
-// the path. Two pages sharing a leaf name get distinct hashes, each id
-// depends on its own path alone, and Parse agrees with Mount.
-func TestWithHashedIDs(t *testing.T) {
+// TestID_hashedByDefault pins the default form: leaf, method and a 6-hex
+// hash of the path. Two pages sharing a leaf name get distinct hashes,
+// each id depends on its own path alone, and Parse agrees with Mount.
+func TestID_hashedByDefault(t *testing.T) {
 	hashed := regexp.MustCompile(`^item-box-[0-9a-f]{6}$`)
-	sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithHashedIDs())
+	sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,18 +111,18 @@ func TestWithHashedIDs(t *testing.T) {
 		t.Errorf("IDTarget = %q, want %q", target, "#"+alpha)
 	}
 
-	parsed, err := Parse(&degRoot{}, "/", "App", WithHashedIDs())
+	parsed, err := Parse(&degRoot{}, "/", "App")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx := parsed.PageContext(context.Background())
-	if got, err := ID(ctx, []any{degAlpha{}, degComp.Box}); err != nil || got != alpha {
-		t.Errorf("Parse with WithHashedIDs: ID = %q, %v; want Mount's %q", got, err, alpha)
+	if got, idErr := ID(ctx, []any{degAlpha{}, degComp.Box}); idErr != nil || got != alpha {
+		t.Errorf("Parse: ID = %q, %v; want Mount's %q", got, idErr, alpha)
 	}
 
 	// Ids depend only on a page's own path: the deep tree's hashed id
 	// is the hash of its path, not influenced by other pages.
-	deep, err := Mount(http.NewServeMux(), &deepRoot{}, "/", "App", WithHashedIDs())
+	deep, err := Mount(http.NewServeMux(), &deepRoot{}, "/", "App")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,4 +134,77 @@ func TestWithHashedIDs(t *testing.T) {
 	if want := "item-box-" + pathHash(path); got != want || strings.Contains(got, "organisations") {
 		t.Errorf("deep hashed id = %q, want %q", got, want)
 	}
+}
+
+// TestWithIDHash pins a caller's hash function: it gets the page's id
+// path, its result ends the id, and Mount rejects a suffix that can't,
+// ids that collide, the option twice, and the option with full paths.
+func TestWithIDHash(t *testing.T) {
+	var seen [][]string
+	initials := func(path []string) string {
+		seen = append(seen, path)
+		var b strings.Builder
+		for _, seg := range path {
+			b.WriteByte(seg[0])
+		}
+		return b.String()
+	}
+	sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithIDHash(initials))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		expr any
+		want string
+	}{
+		{[]any{degAlpha{}, degComp.Box}, "item-box-ai"},
+		{[]any{degBeta{}, degComp.Box}, "item-box-bi"},
+	} {
+		if got, idErr := sp.ID(tc.expr); idErr != nil || got != tc.want {
+			t.Errorf("ID = %q, %v; want %q", got, idErr, tc.want)
+		}
+	}
+	if !containsPath(seen, "alpha", "item") {
+		t.Errorf("hash function got paths %q, want one of them [alpha item]", seen)
+	}
+
+	for _, tc := range []struct {
+		name string
+		opts []Option
+		want string
+	}{
+		{"empty", []Option{WithIDHash(func([]string) string { return "" })}, "is empty"},
+		{"key separator", []Option{WithIDHash(func([]string) string { return "a--b" })}, "Key's separator"},
+		{"edge hyphen", []Option{WithIDHash(func([]string) string { return "ab-" })}, "starts or ends with '-'"},
+		{"space", []Option{WithIDHash(func([]string) string { return "a b" })}, "contains ' '"},
+		{"collision", []Option{WithIDHash(func([]string) string { return "same" })}, "is produced by both"},
+		{"twice", []Option{WithIDHash(initials), WithIDHash(initials)}, "given 2 times"},
+		{"with full paths", []Option{WithIDHash(initials), WithFullPathIDs()}, "no effect with WithFullPathIDs"},
+	} {
+		_, mountErr := Mount(http.NewServeMux(), &degRoot{}, "/", "App", tc.opts...)
+		if mountErr == nil || !strings.Contains(mountErr.Error(), tc.want) {
+			t.Errorf("%s: Mount error %v, want one containing %q", tc.name, mountErr, tc.want)
+		}
+	}
+}
+
+// containsPath reports whether paths holds the given path.
+func containsPath(paths [][]string, want ...string) bool {
+	for _, p := range paths {
+		if slices.Equal(p, want) {
+			return true
+		}
+	}
+	return false
+}
+
+// parsePageTreeFullPath and mountFullPath build trees with full-path ids,
+// for tests about which page and method an id resolves to: the path in
+// the expected id says it.
+func parsePageTreeFullPath(route string, page any, args ...any) (*parseContext, error) {
+	return parsePageTreeWith(idOptions{fullPath: true}, route, page, args...)
+}
+
+func mountFullPath(mux Mux, page any, route, title string, options ...Option) (*StructPages, error) {
+	return Mount(mux, page, route, title, append(options, WithFullPathIDs())...)
 }

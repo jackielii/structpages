@@ -33,7 +33,7 @@ func TestProductPageRenders(t *testing.T) {
 }
 ```
 
-`Parse` takes the same options as `Mount` and builds the same tree, ids included (`WithHashedIDs` applies too). Mux-shaped options such as middlewares are accepted but inert, since no handlers register. Parse the app's root even when the test exercises one module, so URLs to sibling modules resolve.
+`Parse` takes the same options as `Mount` and builds the same tree, ids included (`WithFullPathIDs` and `WithIDHash` apply too). Mux-shaped options such as middlewares are accepted but inert, since no handlers register. Parse the app's root even when the test exercises one module, so URLs to sibling modules resolve.
 
 ### No current page under PageContext
 

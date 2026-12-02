@@ -31,7 +31,7 @@ type idConflictRoot struct {
 // TestCrossPackageIDCollision verifies the path-based id scheme gives
 // two distinct same-named types on distinct routes distinct ids.
 func TestCrossPackageIDCollision(t *testing.T) {
-	pc, err := parsePageTree("/", &idConflictRoot{})
+	pc, err := parsePageTreeFullPath("/", &idConflictRoot{})
 	if err != nil {
 		t.Fatalf("parsePageTree failed: %v", err)
 	}

@@ -39,7 +39,8 @@ type StructPages struct {
 	args           []any
 	requestArgs    []any
 	urlPrefix      string
-	hashIDs        bool
+	fullPathIDs    bool
+	idHashes       []func(path []string) string
 }
 
 // ID generates a raw HTML ID for a component method (without "#" prefix).
@@ -199,19 +200,21 @@ func Mount(mux Mux, page any, route, title string, options ...Option) (*StructPa
 // to sp. Mount and Parse share it, so the tree and its ids are the same
 // whether or not routes are registered.
 func (sp *StructPages) parse(page any, route, title string) error {
-	pc, err := parsePageTree(route, page, sp.args...)
+	ids := idOptions{fullPath: sp.fullPathIDs}
+	switch {
+	case len(sp.idHashes) > 1:
+		return fmt.Errorf("WithIDHash given %d times, want once", len(sp.idHashes))
+	case len(sp.idHashes) == 1 && sp.fullPathIDs:
+		return errors.New("WithIDHash has no effect with WithFullPathIDs: full-path ids carry no hash")
+	case len(sp.idHashes) == 1:
+		ids.idHash = sp.idHashes[0]
+	}
+	pc, err := parsePageTreeWith(ids, route, page, sp.args...)
 	if err != nil {
 		return err
 	}
 	pc.root.Title = title
 	pc.urlPrefix = sp.urlPrefix
-	if sp.hashIDs {
-		// parsePageTree checked the full-path ids; check the hashed ones.
-		pc.hashIDs = true
-		if err := pc.checkIDUniqueness(); err != nil {
-			return err
-		}
-	}
 	pc.buildIndexes()
 	sp.pc = pc
 	return nil
@@ -272,18 +275,33 @@ func WithURLPrefix(prefix string) func(*StructPages) {
 	}
 }
 
-// WithHashedIDs makes generated element ids (ID, IDTarget, Key,
-// KeyTarget) short: the page's field name, the method, and a hash of the
-// page's field-name path, as in "detail-summary-1a2b3c", instead of the
-// default full path, "jobs-job-detail-summary".
+// WithFullPathIDs makes generated element ids (ID, IDTarget, Key,
+// KeyTarget) the page's full field-name path and the method, kebab-cased:
+// "jobs-job-detail-summary", instead of the default page name, method and
+// hash, "detail-summary-1a2b3c".
 //
 // Both forms are unique and stable: an id changes only when its own page
-// is renamed or moved, never because of other pages. Full-path ids are
-// longer but say where a component lives; use hashed ids when a deep
-// tree makes them unwieldy. Ids only name elements, never routes.
-func WithHashedIDs() func(*StructPages) {
+// is renamed or moved, never because of other pages. Full-path ids say
+// where a component lives, and grow with the tree's depth. Ids only name
+// elements, never routes.
+func WithFullPathIDs() func(*StructPages) {
 	return func(r *StructPages) {
-		r.hashIDs = true
+		r.fullPathIDs = true
+	}
+}
+
+// WithIDHash sets how the hash that ends a generated element id is
+// computed. The default is the first 6 hex digits of the SHA-256 of the
+// page's kebab-cased field-name path, joined with "/". hash gets those
+// path segments ("jobs", "job", "detail") and returns the suffix; it must
+// return the same suffix for the same path, made of letters, digits, '-'
+// and '_', neither starting nor ending with '-' and without "--" (Key's
+// separator). Mount reports a suffix that isn't, and ids that collide.
+//
+// It can't be combined with WithFullPathIDs, whose ids carry no hash.
+func WithIDHash(hash func(path []string) string) func(*StructPages) {
+	return func(r *StructPages) {
+		r.idHashes = append(r.idHashes, hash)
 	}
 }
 
