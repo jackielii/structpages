@@ -39,7 +39,7 @@ type StructPages struct {
 	args           []any
 	requestArgs    []any
 	urlPrefix      string
-	pageID         pageIDFunc
+	ids            idFunc
 }
 
 // ID generates a raw HTML ID for a component method (without "#" prefix).
@@ -199,7 +199,7 @@ func Mount(mux Mux, page any, route, title string, options ...Option) (*StructPa
 // to sp. Mount and Parse share it, so the tree and its ids are the same
 // whether or not routes are registered.
 func (sp *StructPages) parse(page any, route, title string) error {
-	pc, err := parsePageTreeWith(sp.pageID, route, page, sp.args...)
+	pc, err := parsePageTreeWith(sp.ids, route, page, sp.args...)
 	if err != nil {
 		return err
 	}
@@ -265,27 +265,34 @@ func WithURLPrefix(prefix string) func(*StructPages) {
 	}
 }
 
-// WithPageIDs sets how pages are named in generated element ids (ID,
-// IDTarget, Key, KeyTarget). A component's id is pageID's result, '-' and
-// the kebab-cased method name. pageID gets the page's kebab-cased
-// field-name path ("jobs", "job", "detail").
+// WithIDFunc sets how generated element ids (ID, IDTarget, Key,
+// KeyTarget) are built. f gets a component's id path: the page's
+// kebab-cased field names from the root, then the kebab-cased method
+// ("jobs", "job", "detail", "summary"), and returns its id.
 //
-// The default page id is the page's field name and the first 6 hex digits
-// of the SHA-256 of the path joined with "/": "detail-1a2b3c", giving
-// "detail-1a2b3c-summary". WithFullPathIDs joins the path instead.
+// The default is the page's field name, the first 6 hex digits of the
+// SHA-256 of the page's path joined with "/", and the method:
+// "detail-1a2b3c-summary". WithFullPathIDs joins the path instead. A
+// hash of the whole path makes opaque ids; give it a letter first:
 //
-// pageID must return the same id for the same path, made of letters,
-// digits, '-' and '_', neither starting nor ending with '-' and without
-// "--" (Key's separator). Mount reports an id that isn't, and ids that
-// collide. If given more than once, the last one wins.
-func WithPageIDs(pageID func(path []string) string) func(*StructPages) {
+//	structpages.WithIDFunc(func(path []string) string {
+//		sum := sha256.Sum256([]byte(strings.Join(path, "/")))
+//		return "c" + hex.EncodeToString(sum[:4])
+//	})
+//
+// f must return the same id for the same path, starting with a letter
+// (so "#"+id is a CSS selector), made of letters, digits, '-' and '_',
+// not ending with '-' and without "--" (Key's separator). Mount reports
+// an id that isn't, and ids that collide. If given more than once, the
+// last one wins.
+func WithIDFunc(f func(path []string) string) func(*StructPages) {
 	return func(r *StructPages) {
-		r.pageID = pageID
+		r.ids = f
 	}
 }
 
-// WithFullPathIDs names pages in element ids by their full field-name
-// path: WithPageIDs with the path joined by '-', so a component's id is
+// WithFullPathIDs makes element ids the component's full id path joined
+// by '-': WithIDFunc with strings.Join, so an id is
 // "jobs-job-detail-summary" instead of the default
 // "detail-1a2b3c-summary".
 //
@@ -294,7 +301,7 @@ func WithPageIDs(pageID func(path []string) string) func(*StructPages) {
 // where a component lives and grow with the tree's depth. Ids only name
 // elements, never routes.
 func WithFullPathIDs() func(*StructPages) {
-	return WithPageIDs(fullPathPageID)
+	return WithIDFunc(fullPathID)
 }
 
 // WithTargetSelector sets the TargetSelector that reads what each request

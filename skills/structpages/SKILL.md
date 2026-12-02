@@ -342,10 +342,10 @@ func (p Index) Props(r *http.Request, s *store.Store, t structpages.RenderTarget
 Renaming the method or moving the mount cannot desynchronise the sites because none holds a string id.
 Never hand-write the id at one site and generate it at another.
 
-**Id format.** A page component's id is the page id and the method, kebab cased. The page id is the page's
-field name and a hash of its field-name path from the root: `index-1bc04b-user-list`, or `users-6abed2-user-list` for a page
-nested under `admin`. `WithFullPathIDs` uses the path as the page id (`admin-users-user-list`);
-`WithPageIDs` takes any function from the path to the page id.
+**Id format.** A page component's id is the page's field name, a hash of its field-name path from the root,
+and the method, kebab cased: `index-1bc04b-user-list`, or `users-6abed2-user-list` for a page
+nested under `admin`. `WithFullPathIDs` joins the path and method (`admin-users-user-list`);
+`WithIDFunc` takes any function from that path to the id (a bare hash must start with a letter).
 A standalone component is prefixed by its Go package (`dashboard-stats-widget`), so same-named components
 in different packages never collide. `target` prepends `#`. Plain strings pass through both unchanged:
 `"body" |> target` is `body`.

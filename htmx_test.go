@@ -299,11 +299,11 @@ func nodeByRoute(pc *parseContext, fullRoute string) *PageNode {
 
 func TestMatchComponentByTarget_DeepAndHashedIDs(t *testing.T) {
 	for _, hashed := range []bool{false, true} {
-		var pageID pageIDFunc // the default: hashed
+		var ids idFunc // the default: hashed
 		if !hashed {
-			pageID = fullPathPageID
+			ids = fullPathID
 		}
-		pc, err := parsePageTreeWith(pageID, "/", &hxDeepRoot{})
+		pc, err := parsePageTreeWith(ids, "/", &hxDeepRoot{})
 		if err != nil {
 			t.Fatalf("parsePageTree: %v", err)
 		}

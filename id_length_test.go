@@ -136,10 +136,10 @@ func TestID_hashedByDefault(t *testing.T) {
 	}
 }
 
-// TestWithPageIDs pins a caller's page id function: it gets the page's id
-// path, its result and the method make the id, the last option wins, and
-// Mount rejects a page id that can't start an id and ids that collide.
-func TestWithPageIDs(t *testing.T) {
+// TestWithIDFunc pins a caller's id function: it gets the page's id path
+// and the method, its result is the whole id (a bare hash works), the
+// last option wins, and Mount rejects invalid and colliding ids.
+func TestWithIDFunc(t *testing.T) {
 	var seen [][]string
 	initials := func(path []string) string {
 		seen = append(seen, path)
@@ -149,7 +149,7 @@ func TestWithPageIDs(t *testing.T) {
 		}
 		return b.String()
 	}
-	sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithPageIDs(initials))
+	sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithIDFunc(initials))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,37 +157,50 @@ func TestWithPageIDs(t *testing.T) {
 		expr any
 		want string
 	}{
-		{[]any{degAlpha{}, degComp.Box}, "ai-box"},
-		{[]any{degBeta{}, degComp.Box}, "bi-box"},
+		{[]any{degAlpha{}, degComp.Box}, "aib"},
+		{[]any{degBeta{}, degComp.Box}, "bib"},
 	} {
 		if got, idErr := sp.ID(tc.expr); idErr != nil || got != tc.want {
 			t.Errorf("ID = %q, %v; want %q", got, idErr, tc.want)
 		}
 	}
-	if !containsPath(seen, "alpha", "item") {
-		t.Errorf("page id function got paths %q, want one of them [alpha item]", seen)
+	if !containsPath(seen, "alpha", "item", "box") {
+		t.Errorf("id function got paths %q, want one of them [alpha item box]", seen)
+	}
+
+	// A bare hash of the whole path, letter first.
+	hashOnly := func(path []string) string { return "c" + pathHash(path) }
+	hashed, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithIDFunc(hashOnly))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "c" + pathHash([]string{"alpha", "item", "box"})
+	if got, idErr := hashed.ID([]any{degAlpha{}, degComp.Box}); idErr != nil || got != want {
+		t.Errorf("hash only: ID = %q, %v; want %q", got, idErr, want)
 	}
 
 	for _, tc := range []struct {
 		name string
-		opts []Option
+		f    func([]string) string
 		want string
 	}{
-		{"empty", []Option{WithPageIDs(func([]string) string { return "" })}, "starts or ends with '-'"},
-		{"key separator", []Option{WithPageIDs(func([]string) string { return "a--b" })}, "Key's separator"},
-		{"edge hyphen", []Option{WithPageIDs(func([]string) string { return "-ab" })}, "starts or ends with '-'"},
-		{"space", []Option{WithPageIDs(func([]string) string { return "a b" })}, "contains ' '"},
-		{"collision", []Option{WithPageIDs(func([]string) string { return "same" })}, "is produced by both"},
+		{"empty", func([]string) string { return "" }, "is empty"},
+		{"digit first", func(p []string) string { return "0" + pathHash(p) }, "doesn't start with a letter"},
+		{"hyphen first", func([]string) string { return "-ab" }, "doesn't start with a letter"},
+		{"trailing hyphen", func([]string) string { return "ab-" }, "ends with '-'"},
+		{"key separator", func([]string) string { return "a--b" }, "Key's separator"},
+		{"space", func([]string) string { return "a b" }, "contains ' '"},
+		{"collision", func([]string) string { return "same" }, "is produced by both"},
 	} {
-		_, mountErr := Mount(http.NewServeMux(), &degRoot{}, "/", "App", tc.opts...)
+		_, mountErr := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithIDFunc(tc.f))
 		if mountErr == nil || !strings.Contains(mountErr.Error(), tc.want) {
 			t.Errorf("%s: Mount error %v, want one containing %q", tc.name, mountErr, tc.want)
 		}
 	}
 
-	// The last option wins: WithFullPathIDs is WithPageIDs with the path
+	// The last option wins: WithFullPathIDs is WithIDFunc with the path
 	// joined.
-	last, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithPageIDs(initials), WithFullPathIDs())
+	last, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App", WithIDFunc(initials), WithFullPathIDs())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +223,7 @@ func containsPath(paths [][]string, want ...string) bool {
 // for tests about which page and method an id resolves to: the path in
 // the expected id says it.
 func parsePageTreeFullPath(route string, page any, args ...any) (*parseContext, error) {
-	return parsePageTreeWith(fullPathPageID, route, page, args...)
+	return parsePageTreeWith(fullPathID, route, page, args...)
 }
 
 func mountFullPath(mux Mux, page any, route, title string, options ...Option) (*StructPages, error) {

@@ -11,9 +11,8 @@ Releases before v0.11.1 are described in the [GitHub releases](https://github.co
 ### Breaking
 
 - **Generated element ids are `<page>-<hash>-<method>`.** `ID`, `IDTarget`, `Key` and `KeyTarget` now
-  give the page id and the method, kebab-cased. The page id is the page's field name and a 6-hex hash of
-  its field-name path: `users-6abed2-user-list` for a page mounted at `admin.users`. Ids stay short however deep the
-  tree, and an id changes only when its own page is renamed or moved, never because of other pages.
+  give the page's field name, a 6-hex hash of its field-name path and the method, kebab-cased:
+  `users-6abed2-user-list` for a page mounted at `admin.users`. Ids stay short however deep the tree, and an id changes only when its own page is renamed or moved, never because of other pages.
 
   Before, an id was the full field-name path (`admin-users-user-list`) until it passed 40 characters.
   Past that it became `<page>-<method>`, with a hash only when another page shared the name. Adding or
@@ -30,11 +29,12 @@ Releases before v0.11.1 are described in the [GitHub releases](https://github.co
 
 ### Added
 
-- `WithPageIDs(func(path []string) string)`: names pages in ids. It gets the page's field-name path and
-  returns the page id; a component's id is that, `-` and the method. `Mount` rejects a page id that
-  isn't letters, digits, `-` and `_`, that starts or ends with `-` or holds `--` (the `Key`
-  separator), and ids that collide.
-- `WithFullPathIDs()`: `WithPageIDs` with the path joined by `-`, so ids spell out the field-name path
+- `WithIDFunc(func(path []string) string)`: builds ids yourself. It gets the page's field-name path
+  then the method, `["admin", "users", "user-list"]`, and returns the whole id, so a bare hash works.
+  `Mount` rejects an id that doesn't start with a letter (`#`+id must be a CSS selector), isn't
+  letters, digits, `-` and `_`, ends with `-` or holds `--` (the `Key` separator), and ids that
+  collide.
+- `WithFullPathIDs()`: `WithIDFunc` with the path joined by `-`, so ids spell out the field-name path
   and the method, `admin-users-user-list`, however long.
 
 ### Performance

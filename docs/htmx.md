@@ -60,13 +60,13 @@ Because all three sites derive from the same method reference, renaming the meth
 
 ## How ids are generated
 
-`structpages.ID` / `structpages.IDTarget` (the `id` / `target` filters) generate deterministic element IDs from method references. The id is the page's id and the method. The page id is the page's field name and **a hash of its field-name path from the root**:
+`structpages.ID` / `structpages.IDTarget` (the `id` / `target` filters) generate deterministic element IDs from method references. The id is the page's field name, **a hash of its field-name path from the root**, and the method:
 
 - `ID(ctx, index.TodoList)` → `"index-1bc04b-todo-list"` for a top-level page
 - the same component on a page mounted at `admin.users` → `"users-6abed2-todo-list"`
 - `IDTarget` prepends `#`
 
-Hashing the ancestor path guarantees two different mounts of the same struct never collide, and an id changes only when its own page is renamed or moved, never because of other pages. Ids stay short however deep the tree. `WithFullPathIDs` uses the path itself as the page id, `"admin-users-todo-list"`: equally unique and stable, longer, and it says where the component lives. `WithPageIDs` takes any function from the path to the page id.
+Hashing the ancestor path guarantees two different mounts of the same struct never collide, and an id changes only when its own page is renamed or moved, never because of other pages. Ids stay short however deep the tree. `WithFullPathIDs` joins the path and method instead, `"admin-users-todo-list"`: equally unique and stable, longer, and it says where the component lives. `WithIDFunc` takes any function from that path to the id, a bare hash included.
 
 **Components** (standalone `component` declarations) are prefixed by their package name: `ID(ctx, UserWidget)` → `"<package>-user-widget"`. Plain strings pass through unchanged — `"body" |> target` is `"body"`, not `"#body"` (literal CSS selectors are legitimate; literal URL paths are not).
 
