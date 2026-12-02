@@ -100,9 +100,11 @@ Whether a nested struct answers at its bare path depends on whether it has a han
 
 The redirect is Go's ServeMux, not structpages: when `/jobs/{jobID}/{$}` is registered and `/jobs/{jobID}` isn't, ServeMux redirects the bare path to the one with the slash, keeping the method and body (307). Links from `URLFor` already point at the slash form, so the redirect only fires for typed or hand-built URLs.
 
+**Turning a page into a group moves its URL.** If a page that has children loses its `Page`/`Props`/`ServeHTTP` and gains a `/{$}` child, `/jobs/42` becomes `/jobs/42/`, reached from the bare path only by the redirect. `URLFor` links follow; hard-coded paths, `HX-Location` and redirect targets, and tests that request the bare path change. For an existing page, keep its handler on the struct to keep the bare path.
+
 ## Organising routes
 
-The struct tree is the URL tree, so it is also how routes are organised. These are suggestions, not rules; what they buy is locality: a feature's routes sit beside its handlers, and the root reads as a list of what the app does.
+The struct tree is the URL tree, so it is also how routes are organised. These are suggestions, not rules; what they buy is locality: a feature's routes sit beside its handlers, and the root reads as a list of what the app does. They're for new code; an existing app keeps its layout until someone decides to regroup it, since regrouping can move URLs (above).
 
 **The root lists features.** Each field is one feature, mounted at one segment:
 

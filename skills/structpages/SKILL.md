@@ -120,12 +120,19 @@ type adminPages struct {
   drops the trailing slash, so `route:"/static/"` registers an exact match. See examples.md §12.
 - Children register before parents; promoted (embedded) methods are ignored; only the `route:` tag is read.
 - **The field name is optional.** An embedded page type takes its type name, which ids and `Ref` paths use.
-- **A group without a handler** answers at `/{$}`; ServeMux redirects its bare path there (307), and
-  `URLFor` gives the slash form. A struct with `Page`, `Props` or `ServeHTTP` is served at its bare path.
+- **Bare path or slash form.** A struct with `Page`, `Props` or `ServeHTTP` is served at its bare path
+  (`/jobs/42`; `/jobs/42/` is 404). A group without a handler but with a `/{$}` child answers at the slash
+  form; ServeMux redirects its bare path there (307), and `URLFor` gives the slash form. A group with
+  neither a handler nor a `/{$}` child is 404 at both.
+- **Turning a page with children into a handler-less group moves its URL**: `/dataset` becomes
+  `/dataset/`, reached from the bare path only by a 307. Links from `URLFor` follow, but hard-coded paths,
+  `HX-Location`/redirect targets and tests that request `/dataset` change. For an existing page, keep
+  `Page`/`Props` on the struct to keep the bare path.
 
 ### Organising routes (suggestions)
 
-The struct tree is the URL tree; use it to keep a feature's routes beside its handlers.
+The struct tree is the URL tree; use it to keep a feature's routes beside its handlers. These are for new
+code: in an existing app, follow its layout and don't regroup routes unasked.
 
 - **The root lists features**, each a group mounted at one segment: `Jobs jobs.Routes route:"/jobs Jobs"`.
   A group struct can live in the feature's own package.
@@ -134,9 +141,11 @@ The struct tree is the URL tree; use it to keep a feature's routes beside its ha
 - **Records are groups**: `Job` at `/{jobID}` with its page at `/{$}` and actions and sub-pages as siblings
   (`POST /cancel`, `/log`). Keep the group free of handlers; put what applies to the whole record in its
   `Middlewares`, which covers the index and every sibling.
-- **Name params after their record** (`{jobID}`), so nested levels never repeat a name.
+- **Name params after their record** (`{jobID}`, not `{id}`): a name may appear only once along a path,
+  and ServeMux rejects the pattern at `Mount` if two levels repeat one.
 - Ids name the page by its field name and a hash of its path (`detail-6de969-summary`), so nesting doesn't
-  lengthen them; `WithIDFunc` can join the path instead (`jobs-job-detail-summary`). Type lookups in `URLFor` ignore depth; a `Ref` may start at any uniquely named level (`Job.Cancel`).
+  lengthen them; `WithIDFunc` can join the path instead (`jobs-job-detail-summary`).
+- Type lookups in `URLFor` ignore depth; a `Ref` may start at any uniquely named level (`Job.Cancel`).
 
 See docs/routing.md "Organising routes".
 
@@ -340,14 +349,16 @@ func (p Index) Props(r *http.Request, s *store.Store, t structpages.RenderTarget
 ```
 
 Renaming the method or moving the mount cannot desynchronise the sites because none holds a string id.
-Never hand-write the id at one site and generate it at another.
+Never hand-write the id at one site and generate it at another. That includes tests, CSS and e2e
+selectors (Playwright and the like): default ids carry a hash, so resolve them with `Parse` and `ID`
+(`sp.ID(...)`) or, when selectors must be written by hand, use the full-path `WithIDFunc` recipe below.
 
 **Id format.** A page component's id is the page's field name, a hash of its field-name path from the root,
 and the method, kebab cased: `index-1bc04b-user-list`, or `users-6abed2-user-list` for a page
 nested under `admin`. `WithIDFunc` takes any function from that path and method to the id: `strings.Join(path, "-")` gives
 `admin-users-user-list`; a bare hash must start with a letter.
 A standalone component is prefixed by its Go package (`dashboard-stats-widget`), so same-named components
-in different packages never collide. `target` prepends `#`. Plain strings pass through both unchanged:
+in different packages never collide; `WithIDFunc` doesn't change these. `target` prepends `#`. Plain strings pass through both unchanged:
 `"body" |> target` is `body`.
 
 **Mounts.** Inside a page's own render, `p.X |> id` uses the current mount, so one struct mounted twice

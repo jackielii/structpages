@@ -142,7 +142,7 @@ structpages.WithIDFunc(func(path []string) string {
 })
 ```
 
-The id must be the same for the same path, start with a letter (so `#`+id is a CSS selector for `IDTarget` and `hx-target`), and use letters, digits, `-` and `_`, without a trailing `-` or `--` (the `Key` separator). `Mount` reports an id that breaks these rules and ids that collide. Given more than once, the last one wins. Every form is stable as long as the function depends on the path alone: an id changes only when its own page is renamed or moved. Affects id generation only, never routing.
+The id must be the same for the same path, start with a letter (so `#`+id is a CSS selector for `IDTarget` and `hx-target`), and use letters, digits, `-` and `_`, without a trailing `-` or `--` (the `Key` separator). `Mount` reports an id that breaks these rules and ids that collide. Given more than once, the last one wins. Every form is stable as long as the function depends on the path alone: an id changes only when its own page is renamed or moved. Standalone function components keep their package-prefixed ids (`dashboard-stats-widget`); the function applies to page components only. Affects id generation only, never routing.
 
 ### WithURLPrefix
 

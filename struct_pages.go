@@ -289,8 +289,9 @@ func WithURLPrefix(prefix string) func(*StructPages) {
 //	})
 //
 // Every form is stable as long as f depends on the path alone: an id
-// changes only when its own page is renamed or moved. Ids only name
-// elements, never routes.
+// changes only when its own page is renamed or moved. f applies to page
+// components only; standalone function components keep their
+// package-prefixed ids. Ids only name elements, never routes.
 //
 // f must return the same id for the same path, starting with a letter
 // (so "#"+id is a CSS selector), made of letters, digits, '-' and '_',

@@ -33,7 +33,7 @@ func TestProductPageRenders(t *testing.T) {
 }
 ```
 
-`Parse` takes the same options as `Mount` and builds the same tree, ids included (`WithIDFunc` applies too). Mux-shaped options such as middlewares are accepted but inert, since no handlers register. Parse the app's root even when the test exercises one module, so URLs to sibling modules resolve.
+`Parse` takes the same options as `Mount` and builds the same tree, ids included (`WithIDFunc` applies too). Take ids for assertions and e2e selectors from `sp.ID` rather than writing them out: default ids carry a hash of the page's path. If selectors must be hand-written, mount with the full-path [`WithIDFunc`](./api.md#withidfunc) recipe. Mux-shaped options such as middlewares are accepted but inert, since no handlers register. Parse the app's root even when the test exercises one module, so URLs to sibling modules resolve.
 
 ### No current page under PageContext
 
