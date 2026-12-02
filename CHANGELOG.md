@@ -36,6 +36,11 @@ Releases before v0.11.1 are described in the [GitHub releases](https://github.co
   suffix that isn't letters, digits, `-` and `_`, that starts or ends with `-` or holds `--` (the `Key`
   separator), and ids that collide.
 
+### Performance
+
+- A standalone function component's id is cached after its first use, so `ID` and `IDTarget` on a
+  function no longer allocate.
+
 ### Docs
 
 - Routing: **Organising routes**. The root lists features; a feature is a group struct that can live

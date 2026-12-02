@@ -1,6 +1,7 @@
 package structpages
 
 import (
+	"context"
 	"net/http"
 	"reflect"
 	"slices"
@@ -153,5 +154,32 @@ func TestEscapeKey_unescapedKeyIsReturnedAsIs(t *testing.T) {
 		if got := escapeKey(key); got == key {
 			t.Errorf("escapeKey(%q) left it unescaped", key)
 		}
+	}
+}
+
+// TestFunctionIDCache pins that a standalone function's ids are cached
+// after the first call: correct in both forms, the same strings every
+// time, and free of allocations.
+func TestFunctionIDCache(t *testing.T) {
+	sp, err := Mount(http.NewServeMux(), &degRoot{}, "/", "App")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := sp.PageContext(context.Background())
+	const want = "structpages-another-standalone-widget"
+	for range 2 {
+		if got, idErr := ID(ctx, AnotherStandaloneWidget); idErr != nil || got != want {
+			t.Fatalf("ID = %q, %v; want %q", got, idErr, want)
+		}
+		if got, idErr := IDTarget(ctx, AnotherStandaloneWidget); idErr != nil || got != "#"+want {
+			t.Fatalf("IDTarget = %q, %v; want %q", got, idErr, "#"+want)
+		}
+	}
+	allocs := testing.AllocsPerRun(100, func() {
+		_, _ = ID(ctx, AnotherStandaloneWidget)
+		_, _ = IDTarget(ctx, AnotherStandaloneWidget)
+	})
+	if allocs != 0 {
+		t.Errorf("cached function ids allocate %v times per ID+IDTarget, want 0", allocs)
 	}
 }

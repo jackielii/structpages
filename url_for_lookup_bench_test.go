@@ -176,6 +176,12 @@ func BenchmarkIDTargetLookup(b *testing.B) {
 			}
 		})
 	}
+	b.Run("Function", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			_, _ = IDTarget(fromLeaf, AnotherStandaloneWidget)
+		}
+	})
 	b.Run("KeyTarget", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {

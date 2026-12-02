@@ -552,12 +552,21 @@ func (p *parseContext) buildComponentID(node *PageNode, methodName string, rawID
 // Standalone functions are shared across pages and have no tree position,
 // so they are prefixed by their (short) package name to keep ids from two
 // same-named functions in different packages distinct.
+//
+// The id is computed once per function and cached on info.
 func (p *parseContext) functionID(info *methodInfo, rawID bool) string {
-	var prefix []string
-	if info.packageName != "" {
-		prefix = []string{camelToKebab(info.packageName)}
+	info.fnIDsOnce.Do(func() {
+		var prefix []string
+		if info.packageName != "" {
+			prefix = []string{camelToKebab(info.packageName)}
+		}
+		raw := p.idFromPrefix(prefix, info.methodName, true)
+		info.fnIDs = componentIDs{raw: raw, target: "#" + raw}
+	})
+	if rawID {
+		return info.fnIDs.raw
 	}
-	return p.idFromPrefix(prefix, info.methodName, rawID)
+	return info.fnIDs.target
 }
 
 // idFromPrefix joins a pre-kebabed prefix path with the kebab method
