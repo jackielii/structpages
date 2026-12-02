@@ -44,25 +44,6 @@ func TestComponentIDCache_matchesBuild(t *testing.T) {
 	}
 }
 
-// TestComponentIDCache_staleForm pins that a cache built for one id
-// form is not used after hashIDs changes, as on a hand-built
-// parseContext.
-func TestComponentIDCache_staleForm(t *testing.T) {
-	pc, err := parsePageTree("/", &degRoot{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	pc.buildIndexes()
-	pc.fullPath = true
-	for pn := range pc.root.All() {
-		for name := range pn.Components {
-			if got, want := pc.componentID(pn, name, true), pc.buildComponentID(pn, name, true); got != want {
-				t.Errorf("componentID(%s, %s) = %q, want %q", pn.FullRoute(), name, got, want)
-			}
-		}
-	}
-}
-
 // TestMethodIndex_matchesTreeScan pins that method-based page lookups
 // find the nodes a scan of the tree does: the receiver's mounts for
 // method expressions and method values, the nodes having a method for a

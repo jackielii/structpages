@@ -200,14 +200,16 @@ func Mount(mux Mux, page any, route, title string, options ...Option) (*StructPa
 // to sp. Mount and Parse share it, so the tree and its ids are the same
 // whether or not routes are registered.
 func (sp *StructPages) parse(page any, route, title string) error {
-	ids := idOptions{fullPath: sp.fullPathIDs}
+	var ids idFunc
 	switch {
 	case len(sp.idHashes) > 1:
 		return fmt.Errorf("WithIDHash given %d times, want once", len(sp.idHashes))
 	case len(sp.idHashes) == 1 && sp.fullPathIDs:
 		return errors.New("WithIDHash has no effect with WithFullPathIDs: full-path ids carry no hash")
 	case len(sp.idHashes) == 1:
-		ids.idHash = sp.idHashes[0]
+		ids = hashedIDs(sp.idHashes[0])
+	case sp.fullPathIDs:
+		ids = fullPathIDs
 	}
 	pc, err := parsePageTreeWith(ids, route, page, sp.args...)
 	if err != nil {

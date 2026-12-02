@@ -299,11 +299,14 @@ func nodeByRoute(pc *parseContext, fullRoute string) *PageNode {
 
 func TestMatchComponentByTarget_DeepAndHashedIDs(t *testing.T) {
 	for _, hashed := range []bool{false, true} {
-		pc, err := parsePageTree("/", &hxDeepRoot{})
+		var ids idFunc // the default: hashed
+		if !hashed {
+			ids = fullPathIDs
+		}
+		pc, err := parsePageTreeWith(ids, "/", &hxDeepRoot{})
 		if err != nil {
 			t.Fatalf("parsePageTree: %v", err)
 		}
-		pc.fullPath = !hashed
 		node := nodeByRoute(pc, "/admin/permissions/{permID}")
 		if node == nil {
 			t.Fatal("permissions detail node not found")

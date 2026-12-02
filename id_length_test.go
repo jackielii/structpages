@@ -173,7 +173,7 @@ func TestWithIDHash(t *testing.T) {
 		opts []Option
 		want string
 	}{
-		{"empty", []Option{WithIDHash(func([]string) string { return "" })}, "is empty"},
+		{"empty", []Option{WithIDHash(func([]string) string { return "" })}, "starts or ends with '-'"},
 		{"key separator", []Option{WithIDHash(func([]string) string { return "a--b" })}, "Key's separator"},
 		{"edge hyphen", []Option{WithIDHash(func([]string) string { return "ab-" })}, "starts or ends with '-'"},
 		{"space", []Option{WithIDHash(func([]string) string { return "a b" })}, "contains ' '"},
@@ -202,7 +202,7 @@ func containsPath(paths [][]string, want ...string) bool {
 // for tests about which page and method an id resolves to: the path in
 // the expected id says it.
 func parsePageTreeFullPath(route string, page any, args ...any) (*parseContext, error) {
-	return parsePageTreeWith(idOptions{fullPath: true}, route, page, args...)
+	return parsePageTreeWith(fullPathIDs, route, page, args...)
 }
 
 func mountFullPath(mux Mux, page any, route, title string, options ...Option) (*StructPages, error) {
