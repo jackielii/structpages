@@ -6,6 +6,20 @@ under the library release they shipped with.
 
 Releases before v0.11.1 are described in the [GitHub releases](https://github.com/jackielii/structpages/releases).
 
+## v0.14.0 (2026-12-04)
+
+### Changed
+
+- **`Mount` and `Parse` report a path parameter name repeated along one route** as an error naming both
+  routes, such as a group at `/jobs/{id}` holding a page at `/steps/{id}`. Before, ServeMux panicked
+  registering the composed pattern.
+
+### Docs
+
+- Routing: name each path parameter after its record (`{jobID}`) rather than a generic `{id}`, and why:
+  a generic name blocks nesting record groups, and `r.PathValue("id")` and `URLFor` params can't say which
+  record they mean. The examples use record-named parameters.
+
 ## v0.13.0 (2026-12-02)
 
 ### Breaking

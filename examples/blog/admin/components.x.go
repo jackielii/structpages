@@ -113,7 +113,7 @@ func _gsxrenderRecentPostsCard(ctx _gsxctx.Context, _gsxgw *_gsxrt.Writer, posts
 			_gsxgw.S("<li class=\"flex items-center justify-between py-2\">")
 //line components.gsx:41:7
 			_gsxgw.S("<a class=\"hover:underline\"")
-			_gsxv2, _gsxerr := _gsxf0.URLFor(ctx, (postEditPage{}), "id", p.ID)
+			_gsxv2, _gsxerr := _gsxf0.URLFor(ctx, (postEditPage{}), "postID", p.ID)
 			if _gsxerr != nil {
 				return _gsxerr
 			}
@@ -185,7 +185,7 @@ func _gsxrenderPostsTable(ctx _gsxctx.Context, _gsxgw *_gsxrt.Writer, posts []st
 		_gsxgw.S("<td class=\"px-3 py-2 font-medium\">")
 //line components.gsx:87:8
 		_gsxgw.S("<a class=\"hover:underline\"")
-		_gsxv4, _gsxerr := _gsxf0.URLFor(ctx, (postEditPage{}), "id", p.ID)
+		_gsxv4, _gsxerr := _gsxf0.URLFor(ctx, (postEditPage{}), "postID", p.ID)
 		if _gsxerr != nil {
 			return _gsxerr
 		}
@@ -215,14 +215,14 @@ func _gsxrenderPostsTable(ctx _gsxctx.Context, _gsxgw *_gsxrt.Writer, posts []st
 		_gsxgw.S("<td class=\"px-3 py-2 text-right\">")
 //line components.gsx:113:8
 		_gsxgw.S("<form method=\"POST\"")
-		_gsxv5, _gsxerr := _gsxf0.URLFor(ctx, (postDeleteHandler{}), "id", p.ID)
+		_gsxv5, _gsxerr := _gsxf0.URLFor(ctx, (postDeleteHandler{}), "postID", p.ID)
 		if _gsxerr != nil {
 			return _gsxerr
 		}
 		_gsxgw.S(" action=\"")
 		_gsxgw.URL(string(_gsxv5))
 		_gsxgw.S("\"")
-		_gsxv6, _gsxerr := _gsxf0.URLFor(ctx, (postDeleteHandler{}), "id", p.ID)
+		_gsxv6, _gsxerr := _gsxf0.URLFor(ctx, (postDeleteHandler{}), "postID", p.ID)
 		if _gsxerr != nil {
 			return _gsxerr
 		}

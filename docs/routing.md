@@ -66,7 +66,11 @@ component (p userProfile) Page(props UserProfileProps) {
 }
 ```
 
-**Name path params specifically — `{itemId}`, not `{id}`.** Nested routes compose into a single pattern, so two levels each declaring `{id}` collide: ServeMux rejects duplicate wildcard names in a pattern (`/order/{id}/item/{id}` panics at mount), and `URLFor`'s `map[string]any` params couldn't tell them apart anyway. Specific names compose cleanly: `/order/{orderId}/item/{itemId}`.
+**Name each path parameter after its record, `/order/{orderID}/item/{itemID}`; avoid a generic `{id}`.** A generic name works in a flat app, but it causes three problems as the tree grows:
+
+- **It blocks nesting.** Nested routes compose into one pattern, and a name may appear only once along it. A record group at `/{id}` can't hold another record group at `/{id}`, so code falls back to flat multi-segment tags (`/{id}/items/{itemID}/download`) instead of nested groups. `Mount` and `Parse` report a repeated name as an error naming both routes.
+- **Middleware and guards can't tell records apart.** `r.PathValue("id")` in a middleware or a page reused under several parents doesn't say which record it got.
+- **`URLFor` params don't say which record they mean.** A `{"id": …}` params map across a typed chain or a `Ref` names no record.
 
 ## Nested routes
 
@@ -147,7 +151,7 @@ func (Job) Middlewares() []structpages.MiddlewareFunc {
 }
 ```
 
-**Name parameters after their record**: `{jobID}`, `{surveyID}`, never `{id}`. Nesting makes two levels with parameters common, and a name may appear only once along a path.
+**Name parameters after their record**: `{jobID}`, `{surveyID}`, rather than `{id}`. Nesting makes two levels with parameters common, and a name may appear only once along a path; see [path parameters](#path-parameters) for why.
 
 **What nesting changes:**
 

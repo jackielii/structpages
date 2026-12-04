@@ -22,7 +22,7 @@ func TestRefs(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := sp.PageContext(context.Background())
-	if _, err := structpages.URLFor(ctx, routes.Detail, "id", "1"); err != nil {
+	if _, err := structpages.URLFor(ctx, routes.Detail, "detailID", "1"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := structpages.URLFor(ctx, structpages.Ref("Orbit.Data.Nope")); err == nil {

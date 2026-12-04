@@ -419,7 +419,7 @@ gsx templates get two passes. gsx lowers `|> url`, `|> id`, `|> target`, `|> key
 The key/value check follows URLFor's own rules. With as many args as placeholders the call is positional,
 and so is an odd count. A non-constant key is skipped. Those calls aren't checked. An unknown key is
 reported even when no key matches: URLFor then falls back to positional fill, and `url("nope", 1)` against
-`/items/{id}` silently renders `/items/nope`.
+`/items/{itemID}` silently renders `/items/nope`.
 
 Suppress with `//structpages:lint:ignore <category>[,<category>]` on the line or the line above; with no
 category it suppresses everything on that line. In `.gsx` the directive is a gsx comment: bare `// …`,

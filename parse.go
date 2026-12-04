@@ -3,6 +3,7 @@ package structpages
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -177,6 +178,9 @@ func parsePageTreeWith(ids idFunc, route string, page any, args ...any) (*parseC
 	}
 	pc.root = topNode
 	pc.assignIDPaths()
+	if err := checkParamNames(pc.root, nil); err != nil {
+		return nil, err
+	}
 	if err := pc.indexComponents(); err != nil {
 		return nil, err
 	}
@@ -896,4 +900,39 @@ var validMethod = []string{
 	http.MethodOptions,
 	http.MethodTrace,
 	methodAll,
+}
+
+// checkParamNames reports a path parameter name used twice along one
+// route, at a single level (/a/{id}/b/{id}) or at two (a group at
+// /{id} holding a page at /{id}). ServeMux would panic registering the
+// composed pattern; this names both routes instead. seen maps each name
+// declared above node to the route that declared it.
+func checkParamNames(node *PageNode, seen map[string]string) error {
+	segs, err := parseSegments(node.Route)
+	if err != nil {
+		return err
+	}
+	own, cloned := seen, false
+	for _, s := range segs {
+		if !s.param {
+			continue
+		}
+		if prev, ok := own[s.name]; ok {
+			return fmt.Errorf("route %s: path parameter {%s} is already declared by %s; "+
+				"a name may appear only once along a path. Name each parameter after its record, "+
+				"such as {jobID} and {stepID}",
+				node.FullRoute(), s.name, prev)
+		}
+		if !cloned {
+			own, cloned = make(map[string]string, len(seen)+1), true
+			maps.Copy(own, seen)
+		}
+		own[s.name] = node.FullRoute()
+	}
+	for _, c := range node.Children {
+		if err := checkParamNames(c, own); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -130,7 +130,7 @@ func TestGETNavigationsAreDocuments(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	fixtures := strings.NewReplacer("{project}", "42", "{task}", "7", "{id}", "1", "{$}", "")
+	fixtures := strings.NewReplacer("{project}", "42", "{task}", "7", "{mentionID}", "1", "{$}", "")
 	query := map[string]string{"/comments": "?project=42&task=7"}
 
 	if len(routes) < 6 {

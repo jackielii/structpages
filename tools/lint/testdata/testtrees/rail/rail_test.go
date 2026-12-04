@@ -15,7 +15,7 @@ type page struct{}
 
 type groupPages struct {
 	Index page `route:"GET /{$} Group"`
-	Item  page `route:"GET /items/{id} Item"`
+	Item  page `route:"GET /items/{itemID} Item"`
 }
 
 // railTree is mounted only through serveTree → serveShell → Mount.

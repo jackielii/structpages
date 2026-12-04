@@ -28,7 +28,7 @@ type pages struct {
 	home     homePage     `route:"GET /{$} Home"`
 	projects projectPages `route:"/projects/{project}"`
 	comments comments     `route:"GET /comments Comments"`
-	mention  mention      `route:"GET /mentions/{id} Mention"`
+	mention  mention      `route:"GET /mentions/{mentionID} Mention"`
 }
 
 // A group: the project page is its /{$} index, and its fragments sit beside
@@ -106,7 +106,7 @@ func (p homePage) Page(mentions []Mention) _gsxrt.Node {
 //line pages.gsx:75:4
 			_gsxgw.S("<li>")
 //line pages.gsx:76:5
-			_gsxa3, _gsxerr := _gsxf0.URLFor(ctx, (mention{}), "id", "1")
+			_gsxa3, _gsxerr := _gsxf0.URLFor(ctx, (mention{}), "mentionID", "1")
 			if _gsxerr != nil {
 				return _gsxerr
 			}
@@ -119,7 +119,7 @@ func (p homePage) Page(mentions []Mention) _gsxrt.Node {
 //line pages.gsx:81:4
 			_gsxgw.S("<li>")
 //line pages.gsx:82:5
-			_gsxa4, _gsxerr := _gsxf0.URLFor(ctx, (mention{}), "id", "3")
+			_gsxa4, _gsxerr := _gsxf0.URLFor(ctx, (mention{}), "mentionID", "3")
 			if _gsxerr != nil {
 				return _gsxerr
 			}
@@ -141,7 +141,7 @@ func (p homePage) Page(mentions []Mention) _gsxrt.Node {
 				_gsxgw.S("<li>")
 //line pages.gsx:93:6
 				_gsxgw.S("<button")
-				_gsxv5, _gsxerr := _gsxf0.URLFor(ctx, (mention{}), "id", m.ID)
+				_gsxv5, _gsxerr := _gsxf0.URLFor(ctx, (mention{}), "mentionID", m.ID)
 				if _gsxerr != nil {
 					return _gsxerr
 				}
@@ -487,7 +487,7 @@ type mention struct{}
 func (mention) LandsItself() {}
 
 func (p mention) Props(w http.ResponseWriter, r *http.Request, store *Store) error {
-	m, err := store.Mention(r.PathValue("id")) // the access check: not theirs → not found
+	m, err := store.Mention(r.PathValue("mentionID")) // the access check: not theirs → not found
 	if err != nil {
 		return err
 	}

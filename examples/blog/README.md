@@ -65,7 +65,7 @@ header pointing at `/admin/login`) use `structpages.Ref("loginPage")` so the
 
 | Pattern | Where to look |
 |---|---|
-| Nested route hierarchies (3 levels: `/admin/posts/{id}/edit`) | `admin/routes.go`, `admin/posts.gsx` |
+| Nested route hierarchies (3 levels: `/admin/posts/{postID}/edit`) | `admin/routes.go`, `admin/posts.gsx` |
 | Dependency injection via `WithArgs(store, authSvc)` consumed by `Props`, `ServeHTTP`, `Middlewares` | `main.go` and every `Props` method |
 | Page-level `Middlewares()` with DI returning `RequireAdmin` | `admin/routes.go` |
 | `Props(r, target RenderTarget, *store.Store)` with conditional partial loads | `admin/dashboard.gsx`, `blog/search.gsx` |

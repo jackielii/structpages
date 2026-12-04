@@ -20,7 +20,7 @@ type pages struct {
 	home     homePage     `route:"GET /{$} Home"`
 	projects projectPages `route:"/projects/{project}"`
 	comments comments     `route:"GET /comments Comments"`
-	mention  mention      `route:"GET /mentions/{id} Mention"`
+	mention  mention      `route:"GET /mentions/{mentionID} Mention"`
 }
 
 // A group: the project page is its /{$} index, and its fragments sit beside
@@ -73,13 +73,13 @@ component (p homePage) Page(mentions []Mention) {
 				: its Landing opens the project page on that task's comments.
 			</li>
 			<li>
-				<FragmentLink href={mention{} |> url("id", "1")}>
+				<FragmentLink href={mention{} |> url("mentionID", "1")}>
 					Mention
 				</FragmentLink>
 				: SelfLanding. Props looks it up and redirects to its comment.
 			</li>
 			<li>
-				<FragmentLink href={mention{} |> url("id", "3")}>
+				<FragmentLink href={mention{} |> url("mentionID", "3")}>
 					Someone else's mention
 				</FragmentLink>
 				: SelfLanding with an access check, so a 404 page.
@@ -91,7 +91,7 @@ component (p homePage) Page(mentions []Mention) {
 			{ for _, m := range mentions {
 				<li>
 					<button
-						hx-get={mention{} |> url("id", m.ID)}
+						hx-get={mention{} |> url("mentionID", m.ID)}
 						hx-target="#mention-preview"
 					>
 						Preview mention { m.ID } (@{ m.Who })
@@ -296,7 +296,7 @@ type mention struct{}
 func (mention) LandsItself() {}
 
 func (p mention) Props(w http.ResponseWriter, r *http.Request, store *Store) error {
-	m, err := store.Mention(r.PathValue("id")) // the access check: not theirs → not found
+	m, err := store.Mention(r.PathValue("mentionID")) // the access check: not theirs → not found
 	if err != nil {
 		return err
 	}
