@@ -6,7 +6,7 @@ under the library release they shipped with.
 
 Releases before v0.11.1 are described in the [GitHub releases](https://github.com/jackielii/structpages/releases).
 
-## Unreleased
+## v0.14.0 (2026-12-04)
 
 ### Changed
 
