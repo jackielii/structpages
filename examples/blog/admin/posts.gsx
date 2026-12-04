@@ -24,9 +24,9 @@ type postsPages struct {
 	postList   postListPage      `route:"GET /{$} All Posts"`
 	postNew    postNewPage       `route:"GET /new New Post"`
 	postCreate postCreateHandler `route:"POST /create Create"`
-	postEdit   postEditPage      `route:"GET /{id}/edit Edit"`
-	postUpdate postUpdateHandler `route:"POST /{id}/update Update"`
-	postDelete postDeleteHandler `route:"POST /{id}/delete Delete"`
+	postEdit   postEditPage      `route:"GET /{postID}/edit Edit"`
+	postUpdate postUpdateHandler `route:"POST /{postID}/update Update"`
+	postDelete postDeleteHandler `route:"POST /{postID}/delete Delete"`
 }
 
 // AdminShellWith is a tiny gsx wrapper used by handlers that need to render a
@@ -72,7 +72,7 @@ type postDeleteHandler struct{}
 // Delete supports both styles: the PostsTable form falls back to a full POST
 // (visible without HTMX) but also sends hx-post for live refresh of the table.
 func (postDeleteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request, s *store.Store) error {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.Atoi(r.PathValue("postID"))
 	if err != nil {
 		return fmt.Errorf("invalid post id: %w", err)
 	}
@@ -135,7 +135,7 @@ type postEditPage struct{}
 
 func (postEditPage) Props(r *http.Request, s *store.Store) (postFormViewProps, error) {
 	user, _ := auth.UserFromContext(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.Atoi(r.PathValue("postID"))
 	if err != nil {
 		return postFormViewProps{}, fmt.Errorf("invalid post id: %w", err)
 	}
@@ -157,7 +157,7 @@ type postUpdateHandler struct{}
 
 func (postUpdateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request, s *store.Store) error {
 	user, _ := auth.UserFromContext(r.Context())
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.Atoi(r.PathValue("postID"))
 	if err != nil {
 		return fmt.Errorf("invalid post id: %w", err)
 	}
@@ -255,5 +255,5 @@ func postFormAction(ctx context.Context, p store.Post) (string, error) {
 	if p.ID == 0 {
 		return structpages.URLFor(ctx, postCreateHandler{})
 	}
-	return structpages.URLFor(ctx, postUpdateHandler{}, "id", p.ID)
+	return structpages.URLFor(ctx, postUpdateHandler{}, "postID", p.ID)
 }

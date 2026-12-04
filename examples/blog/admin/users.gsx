@@ -15,7 +15,7 @@ import (
 type usersPages struct {
 	userList   userListPage      `route:"/{$} All Users"`
 	userCreate userCreateHandler `route:"POST /{$} Create"`
-	userDelete userDeleteHandler `route:"POST /{id}/delete Delete"`
+	userDelete userDeleteHandler `route:"POST /{userID}/delete Delete"`
 }
 
 type userListPage struct{}
@@ -50,7 +50,7 @@ component (p userListPage) Page(props userListProps) {
 							</span>
 							<form
 								method="POST"
-								action={userDeleteHandler{} |> url("id", u.ID)}
+								action={userDeleteHandler{} |> url("userID", u.ID)}
 								class="m-0"
 							>
 								<button
@@ -116,7 +116,7 @@ func (userCreateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request, s *st
 type userDeleteHandler struct{}
 
 func (userDeleteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request, s *store.Store) error {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.Atoi(r.PathValue("userID"))
 	if err != nil {
 		return fmt.Errorf("invalid user id: %w", err)
 	}

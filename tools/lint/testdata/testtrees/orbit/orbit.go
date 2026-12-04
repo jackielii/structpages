@@ -21,7 +21,7 @@ type Root struct {
 type DataAPI = data
 
 type data struct {
-	Detail detail `route:"GET /{id} Detail"`
+	Detail detail `route:"GET /{detailID} Detail"`
 }
 
 type home struct{}
@@ -31,7 +31,7 @@ type detail struct{}
 // Links exercises every way the section links to itself.
 func Links(ctx context.Context) error {
 	// Bare type: one route per tree, though the trees disagree on it.
-	if _, err := structpages.URLFor(ctx, detail{}, "id", "1"); err != nil {
+	if _, err := structpages.URLFor(ctx, detail{}, "detailID", "1"); err != nil {
 		return err
 	}
 	// Qualified Ref through the production anchor; a test tree stubs
@@ -40,7 +40,7 @@ func Links(ctx context.Context) error {
 		return err
 	}
 	// Ref constant as a chain step, followed by a fragment.
-	if _, err := structpages.URLFor(ctx, []any{routes.Detail, "?q={q}"}, "id", "1", "q", "x"); err != nil {
+	if _, err := structpages.URLFor(ctx, []any{routes.Detail, "?q={q}"}, "detailID", "1", "q", "x"); err != nil {
 		return err
 	}
 	// The one real typo: wrong in every tree.

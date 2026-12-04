@@ -6,6 +6,25 @@ under the library release they shipped with.
 
 Releases before v0.11.1 are described in the [GitHub releases](https://github.com/jackielii/structpages/releases).
 
+## Unreleased
+
+### Changed
+
+- **`Mount` and `Parse` report a path parameter name repeated along one route** as an error naming both
+  routes, such as a group at `/jobs/{id}` holding a page at `/steps/{id}`. Before, ServeMux panicked
+  registering the composed pattern.
+
+### Docs
+
+- Routing: **never use a generic `{id}`**; name each path parameter after its record (`{jobID}`), and why:
+  it blocks nesting record groups, and `r.PathValue("id")` and `URLFor` params can't say which record they
+  mean. The examples use record-named parameters.
+
+### structpages-lint
+
+- New `generic-param` category: a `route` tag with a `{id}` parameter, in any case. Silence a deliberate
+  one with `//structpages:lint:ignore generic-param`.
+
 ## v0.13.0 (2026-12-02)
 
 ### Breaking

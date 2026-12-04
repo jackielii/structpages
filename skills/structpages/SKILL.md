@@ -114,8 +114,11 @@ type adminPages struct {
 }
 ```
 
-- **Name path params specifically** (`{itemId}`, not `{id}`): nested routes compose into one pattern and
-  ServeMux panics at `Mount` on a repeated wildcard name.
+- **Never use a generic `{id}`; name every path param after its record** (`{jobID}`, `{itemID}`). A name
+  may appear once along a composed path, so `{id}` blocks nesting one record group in another (`Mount`
+  reports the repeat); `r.PathValue("id")` in middleware and a `URLFor` params map can't say which record
+  they mean. `structpages-lint` reports `{id}` as `generic-param`; silence a deliberate one with
+  `//structpages:lint:ignore generic-param`. In an existing app, rename when you touch the route.
 - **Prefix subtrees use `{path...}`, not a trailing slash.** Routes are joined with `path.Join`, which
   drops the trailing slash, so `route:"/static/"` registers an exact match. See examples.md §12.
 - Children register before parents; promoted (embedded) methods are ignored; only the `route:` tag is read.
@@ -141,8 +144,8 @@ code: in an existing app, follow its layout and don't regroup routes unasked.
 - **Records are groups**: `Job` at `/{jobID}` with its page at `/{$}` and actions and sub-pages as siblings
   (`POST /cancel`, `/log`). Keep the group free of handlers; put what applies to the whole record in its
   `Middlewares`, which covers the index and every sibling.
-- **Name params after their record** (`{jobID}`, not `{id}`): a name may appear only once along a path,
-  and ServeMux panics at `Mount` if two levels repeat one.
+- **Name params after their record** (`{jobID}`, never `{id}`): a name may appear only once along a path,
+  and `Mount` reports a repeat as an error.
 - Ids name the page by its field name and a hash of its path (`detail-6de969-summary`), so nesting doesn't
   lengthen them; `WithIDFunc` can join the path instead (`jobs-job-detail-summary`).
 - Type lookups in `URLFor` ignore depth; a `Ref` may start at any uniquely named level (`Job.Cancel`).

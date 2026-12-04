@@ -129,7 +129,7 @@ func (mention) LandsItself() {}
 
 func (p mention) Props(w http.ResponseWriter, r *http.Request) error {
 	// The lookup and access check would go here: unknown or forbidden → 404.
-	if r.PathValue("id") != "7" {
+	if r.PathValue("mentionID") != "7" {
 		return errors.New("not found")
 	}
 	if !Partial(r) {
@@ -152,7 +152,7 @@ func (etagged) Props(w http.ResponseWriter, r *http.Request) error {
 }
 
 type selfPages struct {
-	mention mention `route:"GET /mentions/{id} Mention"`
+	mention mention `route:"GET /mentions/{mentionID} Mention"`
 	etagged etagged `route:"GET /etagged Etagged"`
 }
 

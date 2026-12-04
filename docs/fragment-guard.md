@@ -90,7 +90,7 @@ type pages struct {
     home     homePage     `route:"GET /{$} Home"`
     projects projectPages `route:"/projects/{project}"`
     comments comments     `route:"GET /comments Comments"`
-    mention  mention      `route:"GET /mentions/{id} Mention"`
+    mention  mention      `route:"GET /mentions/{mentionID} Mention"`
 }
 
 type projectPages struct {
@@ -139,13 +139,13 @@ func (comments) Landing(r *http.Request) (string, error) {
 Sometimes only a lookup knows where a fragment belongs. A mention's URL names the mention, but the task it is on, and whether this reader may see it, are in the database. The guard never makes that lookup, so the fragment declares that it lands itself. The guard then lets its page loads through, and Props handles both kinds of request:
 
 ```go
-type mention struct{} // GET /mentions/{id}
+type mention struct{} // GET /mentions/{mentionID}
 
 // LandsItself tells the guard to let page loads through.
 func (mention) LandsItself() {}
 
 func (p mention) Props(w http.ResponseWriter, r *http.Request, store *Store) error {
-    m, err := store.Mention(r.PathValue("id")) // the access check: not theirs → not found
+    m, err := store.Mention(r.PathValue("mentionID")) // the access check: not theirs → not found
     if err != nil {
         return err
     }
@@ -435,7 +435,7 @@ sp, err := structpages.Mount(mux, index{}, "/", "App",
 )
 ```
 
-`URLFor` works inside middleware: structpages puts the route tree and the request's path parameters in the context before any middleware runs. So `/items/{id}/edit` lands on `/items/{id}` with the same `id`, and a predicate that compares nodes (`c == n`) finds exactly the ancestor the guard chose.
+`URLFor` works inside middleware: structpages puts the route tree and the request's path parameters in the context before any middleware runs. So `/items/{itemID}/edit` lands on `/items/{itemID}` with the same `itemID`, and a predicate that compares nodes (`c == n`) finds exactly the ancestor the guard chose.
 
 Adapt it where your app differs:
 

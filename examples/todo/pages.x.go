@@ -17,8 +17,8 @@ import (
 //line pages.gsx:11:1
 type index struct {
 	add        `route:"POST /add AddTodo"`
-	toggle     `route:"POST /toggle/{id} ToggleTodo"`
-	deleteTodo `route:"DELETE /delete/{id} DeleteTodo"`
+	toggle     `route:"POST /toggle/{todoID} ToggleTodo"`
+	deleteTodo `route:"DELETE /delete/{todoID} DeleteTodo"`
 }
 
 //line pages.gsx:17:1
@@ -103,7 +103,7 @@ func (a add) ServeHTTP(w http.ResponseWriter, r *http.Request) error {
 type toggle struct{}
 
 func (t toggle) ServeHTTP(w http.ResponseWriter, r *http.Request) error {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.Atoi(r.PathValue("todoID"))
 	if err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func (t toggle) ServeHTTP(w http.ResponseWriter, r *http.Request) error {
 type deleteTodo struct{}
 
 func (d deleteTodo) ServeHTTP(w http.ResponseWriter, r *http.Request) error {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.Atoi(r.PathValue("todoID"))
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,7 @@ func _gsxrenderTodoList(ctx _gsxctx.Context, _gsxgw *_gsxrt.Writer) error {
 //line pages.gsx:84:6
 		_gsxgw.S("<input type=\"checkbox\"")
 		_gsxgw.BoolAttr("checked", bool(todo.Completed))
-		_gsxv3, _gsxerr := _gsxf0.URLFor(ctx, (toggle{}), "id", todo.ID)
+		_gsxv3, _gsxerr := _gsxf0.URLFor(ctx, (toggle{}), "todoID", todo.ID)
 		if _gsxerr != nil {
 			return _gsxerr
 		}
@@ -178,7 +178,7 @@ func _gsxrenderTodoList(ctx _gsxctx.Context, _gsxgw *_gsxrt.Writer) error {
 		_gsxgw.S("</span></div>")
 //line pages.gsx:93:5
 		_gsxgw.S("<button class=\"delete-btn\"")
-		_gsxv5, _gsxerr := _gsxf0.URLFor(ctx, (deleteTodo{}), "id", todo.ID)
+		_gsxv5, _gsxerr := _gsxf0.URLFor(ctx, (deleteTodo{}), "todoID", todo.ID)
 		if _gsxerr != nil {
 			return _gsxerr
 		}

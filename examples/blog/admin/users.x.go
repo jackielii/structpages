@@ -22,7 +22,7 @@ import (
 type usersPages struct {
 	userList   userListPage      `route:"/{$} All Users"`
 	userCreate userCreateHandler `route:"POST /{$} Create"`
-	userDelete userDeleteHandler `route:"POST /{id}/delete Delete"`
+	userDelete userDeleteHandler `route:"POST /{userID}/delete Delete"`
 }
 
 type userListPage struct{}
@@ -69,7 +69,7 @@ func (p userListPage) Page(props userListProps) _gsxrt.Node {
 					_gsxgw.S("</span>")
 //line users.gsx:51:8
 					_gsxgw.S("<form method=\"POST\"")
-					_gsxv0, _gsxerr := _gsxf0.URLFor(ctx, (userDeleteHandler{}), "id", u.ID)
+					_gsxv0, _gsxerr := _gsxf0.URLFor(ctx, (userDeleteHandler{}), "userID", u.ID)
 					if _gsxerr != nil {
 						return _gsxerr
 					}
@@ -140,7 +140,7 @@ func (userCreateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request, s *st
 type userDeleteHandler struct{}
 
 func (userDeleteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request, s *store.Store) error {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.Atoi(r.PathValue("userID"))
 	if err != nil {
 		return fmt.Errorf("invalid user id: %w", err)
 	}

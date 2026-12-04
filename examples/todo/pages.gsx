@@ -10,8 +10,8 @@ import (
 
 type index struct {
 	add        `route:"POST /add AddTodo"`
-	toggle     `route:"POST /toggle/{id} ToggleTodo"`
-	deleteTodo `route:"DELETE /delete/{id} DeleteTodo"`
+	toggle     `route:"POST /toggle/{todoID} ToggleTodo"`
+	deleteTodo `route:"DELETE /delete/{todoID} DeleteTodo"`
 }
 
 component (p index) Page() {
@@ -57,7 +57,7 @@ func (a add) ServeHTTP(w http.ResponseWriter, r *http.Request) error {
 type toggle struct{}
 
 func (t toggle) ServeHTTP(w http.ResponseWriter, r *http.Request) error {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.Atoi(r.PathValue("todoID"))
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func (t toggle) ServeHTTP(w http.ResponseWriter, r *http.Request) error {
 type deleteTodo struct{}
 
 func (d deleteTodo) ServeHTTP(w http.ResponseWriter, r *http.Request) error {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	id, err := strconv.Atoi(r.PathValue("todoID"))
 	if err != nil {
 		return err
 	}
@@ -84,7 +84,7 @@ component TodoList() {
 					<input
 						type="checkbox"
 						checked={todo.Completed}
-						hx-post={toggle{} |> url("id", todo.ID)}
+						hx-post={toggle{} |> url("todoID", todo.ID)}
 						hx-target={index.TodoList |> target}
 						hx-swap="innerHTML"
 					/>
@@ -92,7 +92,7 @@ component TodoList() {
 				</div>
 				<button
 					class="delete-btn"
-					hx-delete={deleteTodo{} |> url("id", todo.ID)}
+					hx-delete={deleteTodo{} |> url("todoID", todo.ID)}
 					hx-target={index.TodoList |> target}
 					hx-swap="innerHTML"
 					hx-confirm="Are you sure you want to delete this todo?"

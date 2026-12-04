@@ -408,6 +408,7 @@ concrete page passed to it, through chains of helpers and across packages.
 | `idfor` | `ID`/`IDTarget`/`Key`/`KeyTarget` method expressions whose receiver is not mounted, or whose method is missing on a chain leaf; `RenderTarget.Is` arguments whose receiver is not mounted, or that aren't a function at all (`t.Is(p.Content())` calls instead of naming; a `Ref`/string never matches) |
 | `keyed` | an `id`/`hx-target` that appends a runtime value to a generated id, `` f`@{P.Row \|> id}-@{row.ID}` `` or `rowID + "-" + row.ID` with `rowID` from `ID`: no component's id, so htmx can't match a request to `P.Row` and Props can't read the key back. Use `\|> key(k)` / `\|> keytarget(k)` (`Key`/`KeyTarget`, read back with `KeyOf`). A constant suffix (`-document`, a sub-element's id) isn't flagged |
 | `selector` | a `Mount` with no `WithTargetSelector` whose pages' `.gsx`/`.templ` templates use htmx (`hx-get`…`hx-select`, `<hx-partial>`). Flagged only when every option is a direct `structpages` call (inline or a literal slice); a variable or `opts...` spread isn't. `_test.go` skipped |
+| `generic-param` | a `route` tag with a generic `{id}` param (any case): blocks nesting record groups and makes `PathValue`/`URLFor` params ambiguous. Name it after its record, `{itemID}` |
 | `route-literal` | `.go` string literals equal to a concrete mounted route (comparisons, `Ref` args, tests and generated files skipped) |
 | `url-attr` | hard-coded internal URLs in URL-bearing attributes (`href`, `action`, `formaction`, `hx-get`/`post`/`put`/`patch`/`delete`, `hx-push-url`/`hx-replace-url`) of `.gsx` and `.templ` files: literals, `+` concatenation, `fmt.Sprint*`, and gsx `` f`/items/@{id}` `` templates |
 
@@ -419,7 +420,7 @@ gsx templates get two passes. gsx lowers `|> url`, `|> id`, `|> target`, `|> key
 The key/value check follows URLFor's own rules. With as many args as placeholders the call is positional,
 and so is an odd count. A non-constant key is skipped. Those calls aren't checked. An unknown key is
 reported even when no key matches: URLFor then falls back to positional fill, and `url("nope", 1)` against
-`/items/{id}` silently renders `/items/nope`.
+`/items/{itemID}` silently renders `/items/nope`.
 
 Suppress with `//structpages:lint:ignore <category>[,<category>]` on the line or the line above; with no
 category it suppresses everything on that line. In `.gsx` the directive is a gsx comment: bare `// …`,

@@ -40,7 +40,7 @@ component RecentPostsCard(posts []store.Post) {
 					<li class="flex items-center justify-between py-2">
 						<a
 							class="hover:underline"
-							href={postEditPage{} |> url("id", p.ID)}
+							href={postEditPage{} |> url("postID", p.ID)}
 						>
 							{ p.Title }
 						</a>
@@ -86,7 +86,7 @@ component PostsTable(posts []store.Post) {
 						<td class="px-3 py-2 font-medium">
 							<a
 								class="hover:underline"
-								href={postEditPage{} |> url("id", p.ID)}
+								href={postEditPage{} |> url("postID", p.ID)}
 							>
 								{ p.Title }
 							</a>
@@ -112,8 +112,8 @@ component PostsTable(posts []store.Post) {
 						<td class="px-3 py-2 text-right">
 							<form
 								method="POST"
-								action={postDeleteHandler{} |> url("id", p.ID)}
-								hx-post={postDeleteHandler{} |> url("id", p.ID)}
+								action={postDeleteHandler{} |> url("postID", p.ID)}
+								hx-post={postDeleteHandler{} |> url("postID", p.ID)}
 								hx-target={PostsTable |> target}
 								hx-swap="outerHTML"
 								hx-confirm="Delete this post?"
