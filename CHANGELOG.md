@@ -16,14 +16,9 @@ Releases before v0.11.1 are described in the [GitHub releases](https://github.co
 
 ### Docs
 
-- Routing: **never use a generic `{id}`**; name each path parameter after its record (`{jobID}`), and why:
-  it blocks nesting record groups, and `r.PathValue("id")` and `URLFor` params can't say which record they
-  mean. The examples use record-named parameters.
-
-### structpages-lint
-
-- New `generic-param` category: a `route` tag with a `{id}` parameter, in any case. Silence a deliberate
-  one with `//structpages:lint:ignore generic-param`.
+- Routing: name each path parameter after its record (`{jobID}`) rather than a generic `{id}`, and why:
+  a generic name blocks nesting record groups, and `r.PathValue("id")` and `URLFor` params can't say which
+  record they mean. The examples use record-named parameters.
 
 ## v0.13.0 (2026-12-02)
 
